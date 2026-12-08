@@ -1,4 +1,4 @@
-# Architecture (draft, under discussion)
+# Architecture
 
 ## Principles
 
@@ -36,11 +36,11 @@
 | **MoveTracker** | SQLite: `(account, message_key) → folder, placed_by (system/user), placed_at`. `message_key` = Gmail `X-GM-MSGID` or `Message-ID` (+ hash fallback). We record *our* moves before doing them, so any other folder change is a user move. | no |
 | **AuthVerifier** | Produces `AuthVerdict {dkim, spf, dmarc, aligned_domain, signed_headers}`. Uses the receiving server's `Authentication-Results` (Fastmail and Gmail both add it) plus our own DKIM verification where we need to know *which headers* were signed (one-click unsubscribe). | yes* |
 | **Pipeline** | `(Message, AuthVerdict, Rules) → Decision`. Order: forged-brand check → personal rules → community rules → header heuristics (List-Id, List-Unsubscribe, Auto-Submitted, Feedback-ID) → LLM → default Inbox. Every decision carries a `reason`. | yes |
-| **Classifier** | Anthropic API call. Input: selected headers + truncated plain-text body, marked as untrusted data. Output: structured output constrained to the label enum. No tools, no follow-up turns. | no |
+| **Classifier** | Interface `classify(ClassifierInput) → {label, reason}` so models are swappable (Anthropic, local model, decision model, ...). First implementation: Anthropic API, `claude-haiku-5-5`, model id from config. Input: selected headers + truncated plain-text body, marked as untrusted data. Output: structured output constrained to the label enum. No tools, no follow-up turns. | no |
 | **Learner** | `(UserMove, Message, AuthVerdict) → RuleChange?`. Encodes the "no rule if" exceptions: auth failed, target is Archive, bulk cleanup of old mail, mixed sender (needs a narrower key). | yes |
-| **RuleStore** | Reads `rules/personal.yaml` and `rules/community/*.yaml`, writes personal rules atomically (temp file + rename), reloads on external edits. | no |
+| **RuleStore** | Reads `rules/personal.yaml` and `rules/community/*.yaml`, writes personal rules atomically (temp file + rename), reloads on external edits. `rules/` is a git repo inside the volume; every learned rule is a commit (via `isomorphic-git`, so the image needs no git binary). | no |
 | **Executor** | Applies a `Decision`: writes the audit entry → records in MoveTracker → `move`. Supports **dry-run** (log only). | no |
-| **Unsubscriber** | RFC 8058 one-click POST only (see backlog 002): DKIM-signed headers, no redirects, public IPs only, timeout. | no |
+| **Unsubscriber** | Split into producer and worker. The Executor writes validated one-click requests (URL, POST body, message key) into a **separate** SQLite file `unsubscribe.sqlite`. A worker with no mail access drains it: RFC 8058 POST only, no redirects, public IPs only, timeout. MVP: the worker runs in-process. Hardening: a separate container that mounts only `unsubscribe.sqlite` (backlog 003). | no |
 | **AuditLog** | Append-only JSONL with a hash chain (`prev_hash`) so tampering is detectable. `chattr +a` is set on the host file, because the container lacks the capability to set it. | no |
 
 \* AuthVerifier is pure over the raw message plus DNS lookups; DNS is injected.
@@ -66,9 +66,9 @@ beats sender, which beats domain).
 - Image: multi-stage build → distroless, non-root, read-only root filesystem, one `/data` volume.
 - Config: `config.yaml` (accounts, folder mapping, dry-run, poll interval) plus secrets via env
   (IMAP app passwords, `ANTHROPIC_API_KEY`).
-- Egress: only the IMAP hosts, `api.anthropic.com`, and DNS. One-click unsubscribe needs
-  arbitrary HTTPS, which an egress allow-list cannot cover: either accept that (guarded by
-  checks in code) or run the unsubscriber as a separate container with its own network policy.
+- Egress: only the IMAP hosts, `api.anthropic.com`, and DNS. The unsubscribe worker needs
+  arbitrary HTTPS. That is accepted for the MVP; hardening moves it into its own container
+  (backlog 003).
 - Coolify: a single Docker Compose service.
 
 ## Rollout features
@@ -85,9 +85,27 @@ beats sender, which beats domain).
 - Fixtures: anonymized real headers from Fastmail and Gmail (auth results, List-*, Feedback-ID).
 - LLM: classifier tests with a fake; separate opt-in eval script against real mail samples.
 
-## Open decisions
+## Stack
 
-1. Language / stack (see discussion).
-2. Classifier model (cost vs. quality).
-3. Whether the service auto-commits `rules/` to git inside the volume.
-4. Unsubscriber in-process vs. a separate container.
+TypeScript on Node (LTS), `imapflow`, `mailparser`, `mailauth`, `@anthropic-ai/sdk`,
+`better-sqlite3`, `yaml`, `isomorphic-git`, vitest. IMAP integration tests use GreenMail in Docker.
+
+## Decisions (2026-12-03)
+
+1. Stack: TypeScript/Node.
+2. Classifier: Haiku 5.5 first, behind a swappable interface.
+3. `rules/` is auto-committed to git inside the volume.
+4. Unsubscriber: queue in its own SQLite file; the worker runs in-process for the MVP.
+   **First make it work, then make it secure** — isolation is a hardening task.
+
+## Milestones
+
+1. **Skeleton:** repo setup, config loading, pure `Pipeline` with rules + header heuristics,
+   audit log. Everything testable without a mail server.
+2. **IMAP read path:** connect, IDLE on INBOX, fetch and parse, AuthVerifier, dry-run decisions
+   to the audit log. Run against real Fastmail + Gmail in dry-run.
+3. **Acting:** Executor with `move`, MoveTracker, Docker image, Coolify deployment.
+4. **Learning:** detect user moves, Learner, RuleStore with git, bootstrap from existing folders.
+5. **LLM:** Classifier interface + Anthropic implementation, eval script on real samples.
+6. **Unsubscribe:** queue + in-process worker.
+7. **Hardening:** backlog 003.
