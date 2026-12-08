@@ -4,6 +4,10 @@
 dry_run: true                 # default true: decide and log, but don't move anything
 poll_interval_seconds: 300    # how often managed folders are checked for your moves
 
+# Languages of your mail (ISO 639-1). Selects language-specific default rules, e.g. receipt
+# subjects. Default: [en]. Built-in: en, de, fr, it.
+languages: [en, de]
+
 # Unauthenticated mail claiming to come from these domains goes straight to Spam.
 protected_brands:
   - apple.com

@@ -66,7 +66,7 @@ case-insensitive.
 ## Deployment
 
 - Image: multi-stage build → distroless, non-root, read-only root filesystem, one `/data` volume.
-- Config: `config.yaml` (accounts, folder mapping, dry-run, poll interval) plus secrets via env
+- Config: `config.yaml` (accounts, folder mapping, dry-run, poll interval, languages) plus secrets via env
   (IMAP app passwords, `ANTHROPIC_API_KEY`).
 - Egress: only the IMAP hosts, `api.anthropic.com`, and DNS. The unsubscribe worker needs
   arbitrary HTTPS. That is accepted for the MVP; hardening moves it into its own container

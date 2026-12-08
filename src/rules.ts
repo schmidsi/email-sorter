@@ -25,6 +25,8 @@ export interface Rule {
   readonly action: Folder;
   /** "personal" or "community:<pack>". */
   readonly source: string;
+  /** ISO 639-1 code for language-specific rules (e.g. subject words). Untagged rules always apply. */
+  readonly language?: string;
 }
 
 export class RuleParseError extends Error {
@@ -46,7 +48,7 @@ export function parseRules(text: string, source: string): Rule[] {
 
 function parseRule(raw: unknown, source: string, where: string): Rule {
   if (!isRecord(raw)) throw new RuleParseError(`${where}: expected a mapping`);
-  const { id, match, action } = raw;
+  const { id, match, action, language } = raw;
   if (typeof id !== 'string' || id === '') throw new RuleParseError(`${where}: missing id`);
   if (!isFolder(action)) throw new RuleParseError(`${where}: unknown action "${String(action)}"`);
   if (!isRecord(match)) throw new RuleParseError(`${where}: missing match`);
@@ -77,7 +79,21 @@ function parseRule(raw: unknown, source: string, where: string): Rule {
   const requireAuth = match.require_auth ?? true;
   if (typeof requireAuth !== 'boolean') throw new RuleParseError(`${where}: require_auth must be a boolean`);
 
-  return { id, match: parsed, requireAuth, action, source };
+  if (language !== undefined && !isLanguageCode(language)) {
+    throw new RuleParseError(`${where}: language must be a two-letter code like "de"`);
+  }
+
+  const rule: Rule = { id, match: parsed, requireAuth, action, source };
+  return language === undefined ? rule : { ...rule, language: language.toLowerCase() };
+}
+
+/** Keep untagged rules and rules for the given languages. */
+export function selectLanguages(rules: readonly Rule[], languages: readonly string[]): Rule[] {
+  return rules.filter((rule) => rule.language === undefined || languages.includes(rule.language));
+}
+
+export function isLanguageCode(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z]{2}$/i.test(value);
 }
 
 function regex(value: unknown, where: string): string {

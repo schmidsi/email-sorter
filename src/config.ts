@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import { FOLDERS, type Folder } from './domain.ts';
+import { isLanguageCode } from './rules.ts';
 import { findDuplicate } from './util.ts';
 
 /** Folders the service reads but never moves into: Archive (learning) and Unsubscribe (action queue). */
@@ -21,6 +22,8 @@ export interface Config {
   readonly dryRun: boolean;
   readonly pollIntervalSeconds: number;
   readonly protectedBrands: readonly string[];
+  /** ISO 639-1 codes; selects language-specific rules such as receipt subjects. */
+  readonly languages: readonly string[];
   readonly accounts: readonly AccountConfig[];
 }
 
@@ -33,7 +36,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 /** Parse config.yaml. Secrets come only from env; the config names the variable. */
 export function parseConfig(text: string, env: Env): Config {
   const raw = record(parse(text) ?? {}, 'config');
-  onlyKeys(raw, ['dry_run', 'poll_interval_seconds', 'protected_brands', 'accounts'], 'config');
+  onlyKeys(raw, ['dry_run', 'poll_interval_seconds', 'protected_brands', 'languages', 'accounts'], 'config');
 
   const dryRun = raw.dry_run ?? true;
   if (typeof dryRun !== 'boolean') throw new ConfigError('dry_run must be true or false');
@@ -44,6 +47,11 @@ export function parseConfig(text: string, env: Env): Config {
   const brands = raw.protected_brands ?? [];
   if (!Array.isArray(brands) || !brands.every((b) => typeof b === 'string' && b !== '')) {
     throw new ConfigError('protected_brands must be a list of domains');
+  }
+
+  const languages = raw.languages ?? ['en'];
+  if (!Array.isArray(languages) || languages.length === 0 || !languages.every(isLanguageCode)) {
+    throw new ConfigError('languages must be a non-empty list of two-letter codes like [en, de]');
   }
 
   if (!Array.isArray(raw.accounts) || raw.accounts.length === 0) {
@@ -57,6 +65,7 @@ export function parseConfig(text: string, env: Env): Config {
     dryRun,
     pollIntervalSeconds,
     protectedBrands: brands.map((b: string) => b.toLowerCase()),
+    languages: languages.map((l: string) => l.toLowerCase()),
     accounts,
   };
 }
