@@ -26,7 +26,7 @@ export function decide(message: Message, auth: AuthVerdict, context: PipelineCon
   const personal = findMatchingRule(context.personalRules, message, auth);
   if (personal?.requireAuth) return ruleDecision(personal);
 
-  const suspicious = displayNameCheck(message, domain, context.protectedBrands);
+  const suspicious = displayNameCheck(message, isAuthenticated(domain, auth), domain, context.protectedBrands);
   if (suspicious !== undefined) return suspicious;
 
   const rule = personal ?? findMatchingRule(context.communityRules, message, auth);
@@ -39,9 +39,19 @@ function ruleDecision(rule: Rule): Decision {
   return { folder: rule.action, reason: { kind: 'rule', ruleId: rule.id, source: rule.source } };
 }
 
-/** Spam if the display name shows another address, or a protected brand the sender isn't. */
-function displayNameCheck(message: Message, domain: string, brands: readonly string[]): Decision | undefined {
-  const address = addressesIn(message.fromName).find((a) => a !== message.from);
+/**
+ * Spam if the display name shows a protected brand the sender isn't, or another address and the
+ * sender is unauthenticated. Authenticated platforms often show who they send for:
+ * "Studio info@studio.ch via Eversports" <no-reply@eversports.com>.
+ */
+function displayNameCheck(
+  message: Message,
+  authenticated: boolean,
+  domain: string,
+  brands: readonly string[],
+): Decision | undefined {
+  const isBrand = (address: string) => brands.some((b) => isSameOrSubdomain(address.split('@')[1] ?? '', b));
+  const address = addressesIn(message.fromName).find((a) => a !== message.from && (!authenticated || isBrand(a)));
   if (address !== undefined) return { folder: 'spam', reason: { kind: 'display-name-address', address } };
 
   const words = message.fromName.toLowerCase().split(/[^a-z0-9]+/);
