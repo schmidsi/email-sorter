@@ -178,39 +178,9 @@ describe('decide', () => {
     });
   });
 
-  describe('header heuristics', () => {
-    const auth = authenticated('example.com');
-
-    test('Auto-Submitted mail is a notification', () => {
-      const msg = message({ headers: { 'auto-submitted': ['auto-generated'] } });
-      expect(decide(msg, auth, context)).toEqual({
-        folder: 'notifications',
-        reason: { kind: 'heuristic', name: 'auto-submitted' },
-      });
-    });
-
-    test('Auto-Submitted: no is a human message', () => {
-      const msg = message({ headers: { 'auto-submitted': ['no'] } });
-      expect(decide(msg, auth, context).folder).toBe('inbox');
-    });
-
-    test('bulk mail with List-Unsubscribe is a newsletter', () => {
-      const msg = message({ headers: { 'list-unsubscribe': ['<https://example.com/u>'] } });
-      expect(decide(msg, auth, context)).toEqual({
-        folder: 'newsletter',
-        reason: { kind: 'heuristic', name: 'list-unsubscribe' },
-      });
-    });
-
-    test('Precedence: bulk is a newsletter', () => {
-      const msg = message({ headers: { precedence: ['Bulk'] } });
-      expect(decide(msg, auth, context).reason).toEqual({ kind: 'heuristic', name: 'precedence-bulk' });
-    });
-
-    test('rules beat heuristics', () => {
-      const msg = message({ from: 'news@shop.com', headers: { 'list-unsubscribe': ['<https://shop.com/u>'] } });
-      expect(decide(msg, authenticated('shop.com'), context).folder).toBe('ignore');
-    });
+  test('there are no built-in heuristics: list headers alone mean nothing', () => {
+    const msg = message({ headers: { 'list-unsubscribe': ['<https://x>'], 'auto-submitted': ['auto-generated'] } });
+    expect(decide(msg, authenticated('example.com'), context).reason).toEqual({ kind: 'default' });
   });
 
   test('unknown mail without signals defaults to the inbox', () => {
