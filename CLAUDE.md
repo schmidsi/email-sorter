@@ -20,3 +20,7 @@ the user's folder moves. See `MARKET_RESEARCH.md` and `docs/backlog/` for contex
 - Default branch is `main`.
 - Leak protection: `git config core.hooksPath .githooks` once per clone. Never bypass the
   pre-push hook (`--no-verify`). Personal patterns go in `.git/info/leak-denylist` (exceptions in `.git/info/leak-allowlist`), never in the repo.
+
+## Communication
+
+- When you need input on several points, number them (1., 2., 3., ...) so they can be answered by number.
