@@ -5,11 +5,12 @@ import type { Message } from './domain.ts';
 export async function parseMessage(source: Buffer | string): Promise<Message> {
   const parsed = await simpleParser(source, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
 
+  const headerLines = parsed.headerLines.map(({ key, line }) => ({
+    name: key,
+    value: line.slice(line.indexOf(':') + 1).replace(/\r?\n[ \t]+/g, ' ').trim(),
+  }));
   const headers: Record<string, string[]> = {};
-  for (const { key, line } of parsed.headerLines) {
-    const value = line.slice(line.indexOf(':') + 1).replace(/\r?\n[ \t]+/g, ' ').trim();
-    (headers[key] ??= []).push(value);
-  }
+  for (const { name, value } of headerLines) (headers[name] ??= []).push(value);
 
   const sender = parsed.from?.value[0];
   return {
@@ -18,5 +19,6 @@ export async function parseMessage(source: Buffer | string): Promise<Message> {
     fromName: sender?.name ?? '',
     subject: parsed.subject ?? '',
     headers,
+    headerLines,
   };
 }

@@ -15,6 +15,14 @@ export interface Message {
   readonly fromName: string;
   readonly subject: string;
   readonly headers: Readonly<Record<string, readonly string[]>>;
+  /** The same headers in their original order, topmost (added last) first. */
+  readonly headerLines: readonly HeaderLine[];
+}
+
+/** One header: lowercase name, unfolded raw value. */
+export interface HeaderLine {
+  readonly name: string;
+  readonly value: string;
 }
 
 export type AuthResult = 'pass' | 'fail' | 'none';

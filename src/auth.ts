@@ -10,15 +10,23 @@ interface MethodResult {
 }
 
 /**
- * Authentication verdict from the receiving server's Authentication-Results header (RFC 8601).
- * Senders can add their own A-R headers, so only the topmost header whose authserv-id is the
- * provider's (`trustedAuthservId` or a subdomain of it) is used.
+ * Authentication verdict from the receiving server's own results (RFC 8601, RFC 8617).
+ * Senders can add their own headers, but only below the server's, so only the topmost trusted
+ * headers count (authserv-id is `trustedAuthservId` or a subdomain of it):
+ * - the topmost trusted Authentication-Results header;
+ * - but if the topmost trusted ARC-Authentication-Results header sits above it, that one instead.
+ *   It holds every result in one header, while some servers (Fastmail) split A-R over several.
  */
 export function verdictFromHeaders(message: Message, trustedAuthservId: string): AuthVerdict {
-  const header = (message.headers['authentication-results'] ?? [])
-    .map(parseAuthenticationResults)
-    .find(({ authservId }) => isSameOrSubdomain(authservId, trustedAuthservId.toLowerCase()));
-  if (header === undefined) return NOTHING;
+  const trusted = trustedAuthservId.toLowerCase();
+  const topmost = (name: string) =>
+    message.headerLines.findIndex(
+      (line) => line.name === name && isSameOrSubdomain(parseAuthenticationResults(line.value).authservId, trusted),
+    );
+  const ar = topmost('authentication-results');
+  if (ar === -1) return NOTHING;
+  const arc = topmost('arc-authentication-results');
+  const header = parseAuthenticationResults(message.headerLines[arc !== -1 && arc < ar ? arc : ar]!.value);
 
   const of = (method: string) => header.results.filter((r) => r.method === method);
   const combined = (method: string): AuthResult => {
@@ -42,8 +50,9 @@ export function verdictFromHeaders(message: Message, trustedAuthservId: string):
   };
 }
 
+/** Parses an Authentication-Results value, or an ARC-Authentication-Results value (leading `i=N;`). */
 function parseAuthenticationResults(value: string): { authservId: string; results: MethodResult[] } {
-  const [id = '', ...parts] = stripComments(value).split(';');
+  const [id = '', ...parts] = stripComments(value).replace(/^\s*i=\d+\s*;/i, '').split(';');
   const results = parts.flatMap((part): MethodResult[] => {
     const [first, ...rest] = part.trim().split(/\s+/);
     const match = /^([a-z0-9-]+)=([a-z]+)$/i.exec(first ?? '');
