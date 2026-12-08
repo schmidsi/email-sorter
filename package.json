@@ -15,7 +15,9 @@
     "test:watch": "vitest",
     "test:unit": "vitest run --exclude 'test/integration/**'",
     "test:integration": "vitest run test/integration",
-    "dry-run": "node src/cli/dry-run.ts"
+    "dry-run": "scripts/with-secrets node src/cli/dry-run.ts",
+    "dry-run:last-50": "npm run dry-run -- --last 50",
+    "dry-run:last-200": "npm run dry-run -- --last 200"
   },
   "dependencies": {
     "imapflow": "2.12.2",

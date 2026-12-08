@@ -1,4 +1,4 @@
-// Usage: scripts/with-secrets npm run dry-run -- [config.yaml] [--last N]
+// Usage: npm run dry-run [-- --last N] [--account NAME] [--config config.yaml]
 // Classifies the newest inbox messages of every account and prints what would happen. Moves nothing.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,11 +9,17 @@ import { dryRunInbox } from '../dry-run.ts';
 import { ImapMailbox } from '../imap.ts';
 import { parseRules, selectLanguages, type Rule } from '../rules.ts';
 
-const { values, positionals } = parseArgs({ options: { last: { type: 'string', default: '50' } }, allowPositionals: true });
+const { values } = parseArgs({
+  options: {
+    last: { type: 'string', default: '20' },
+    account: { type: 'string' },
+    config: { type: 'string', default: 'config.yaml' },
+  },
+});
 const last = Number(values.last);
 if (!Number.isInteger(last) || last < 1) throw new Error('--last must be a positive integer');
 
-const config = parseConfig(readFileSync(positionals[0] ?? 'config.yaml', 'utf8'), process.env);
+const config = parseConfig(readFileSync(values.config, 'utf8'), process.env);
 
 function loadRules(dir: string, source: string): Rule[] {
   if (!existsSync(dir)) return [];
@@ -32,8 +38,18 @@ const context = {
 mkdirSync('data', { recursive: true, mode: 0o700 });
 const audit = AuditLog.open('data/audit.jsonl');
 
-for (const account of config.accounts) {
-  const mailbox = await ImapMailbox.connect(account);
+const accounts = config.accounts.filter((a) => values.account === undefined || a.name === values.account);
+if (accounts.length === 0) throw new Error(`no account named "${values.account}" in ${values.config}`);
+
+for (const account of accounts) {
+  let mailbox: ImapMailbox;
+  try {
+    mailbox = await ImapMailbox.connect(account);
+  } catch (error) {
+    console.error(`\n${account.name}: cannot connect: ${(error as { responseText?: string }).responseText ?? String(error)}`);
+    process.exitCode = 1;
+    continue;
+  }
   try {
     await mailbox.checkFolders().catch((error: Error) => console.warn(`warning: ${error.message} (dry run: not created)`));
     const results = await dryRunInbox(mailbox, account, context, audit, last);
