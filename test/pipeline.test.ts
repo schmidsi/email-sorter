@@ -82,6 +82,45 @@ describe('decide', () => {
     });
   });
 
+  describe('email address in the display name', () => {
+    const auth = authenticated('random.ru');
+
+    test('a different address in the display name is spam', () => {
+      const msg = message({ from: 'x@random.ru', fromName: 'support@apple.com' });
+      expect(decide(msg, auth, context)).toEqual({
+        folder: 'spam',
+        reason: { kind: 'display-name-address', address: 'support@apple.com' },
+      });
+    });
+
+    test('also when the address is embedded in other text', () => {
+      const msg = message({ from: 'x@random.ru', fromName: 'PayPal Service (Service@PayPal.com)' });
+      expect(decide(msg, auth, context).reason).toEqual({
+        kind: 'display-name-address',
+        address: 'service@paypal.com',
+      });
+    });
+
+    test("the sender's own address in the display name is fine", () => {
+      const msg = message({ from: 'friend@home.net', fromName: 'Friend@Home.net' });
+      expect(decide(msg, authenticated('home.net'), context).folder).toBe('inbox');
+    });
+
+    test('a display name without an address is fine', () => {
+      const msg = message({ from: 'x@random.ru', fromName: 'Jane Doe via Calendly' });
+      expect(decide(msg, auth, context).folder).toBe('inbox');
+    });
+
+    test('runs before personal rules', () => {
+      const ctx: PipelineContext = {
+        ...context,
+        personalRules: parseRules('- id: p\n  match: { from: x@random.ru }\n  action: inbox', 'personal'),
+      };
+      const msg = message({ from: 'x@random.ru', fromName: 'admin@bank.com' });
+      expect(decide(msg, auth, ctx).folder).toBe('spam');
+    });
+  });
+
   describe('header heuristics', () => {
     const auth = authenticated('example.com');
 

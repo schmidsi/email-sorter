@@ -4,6 +4,7 @@ export function message(overrides: Partial<Message> = {}): Message {
   return {
     messageId: '<m1@example.com>',
     from: 'someone@example.com',
+    fromName: '',
     subject: 'Hello',
     headers: {},
     ...overrides,

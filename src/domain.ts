@@ -11,6 +11,8 @@ export interface Message {
   readonly messageId: string;
   /** Lowercased address from the From header, e.g. "news@example.com". */
   readonly from: string;
+  /** Display name from the From header, e.g. "Example News". Empty if none. */
+  readonly fromName: string;
   readonly subject: string;
   readonly headers: Readonly<Record<string, readonly string[]>>;
 }
@@ -29,6 +31,7 @@ export interface AuthVerdict {
 export type DecisionReason =
   | { readonly kind: 'rule'; readonly ruleId: string; readonly source: string }
   | { readonly kind: 'forged-brand'; readonly brand: string }
+  | { readonly kind: 'display-name-address'; readonly address: string }
   | { readonly kind: 'heuristic'; readonly name: string }
   | { readonly kind: 'default' };
 
