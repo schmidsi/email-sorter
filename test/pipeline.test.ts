@@ -85,7 +85,7 @@ describe('decide', () => {
   describe('email address in the display name', () => {
     const auth = authenticated('random.ru');
 
-    test('a different address in the display name is spam', () => {
+    test("a protected brand's address in the display name is spam, even when authenticated", () => {
       const msg = message({ from: 'x@random.ru', fromName: 'support@apple.com' });
       expect(decide(msg, auth, context)).toEqual({
         folder: 'spam',
@@ -99,6 +99,24 @@ describe('decide', () => {
         kind: 'display-name-address',
         address: 'service@paypal.com',
       });
+    });
+
+    test("also a brand subdomain's address", () => {
+      const msg = message({ from: 'x@random.ru', fromName: 'billing@mail.paypal.com' });
+      expect(decide(msg, auth, context).reason).toEqual({ kind: 'display-name-address', address: 'billing@mail.paypal.com' });
+    });
+
+    test('any other address in the display name of an unauthenticated sender is spam', () => {
+      const msg = message({ from: 'x@random.ru', fromName: 'admin@bank.com' });
+      expect(decide(msg, unauthenticated, context)).toEqual({
+        folder: 'spam',
+        reason: { kind: 'display-name-address', address: 'admin@bank.com' },
+      });
+    });
+
+    test('an authenticated sender may show another address ("X via platform")', () => {
+      const msg = message({ from: 'no-reply@eversports.com', fromName: "A'Lab info@alabzurich.com via Eversports" });
+      expect(decide(msg, authenticated('eversports.com'), context)).toEqual({ folder: 'inbox', reason: { kind: 'default' } });
     });
 
     test("the sender's own address in the display name is fine", () => {
@@ -137,7 +155,7 @@ describe('decide', () => {
     });
 
     test('community rules do not override it', () => {
-      const msg = message({ from: 'orders@shop.com', fromName: 'admin@bank.com' });
+      const msg = message({ from: 'orders@shop.com', fromName: 'security@paypal.com' });
       expect(decide(msg, authenticated('shop.com'), context).folder).toBe('spam');
     });
   });
