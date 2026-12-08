@@ -1,0 +1,3 @@
+# Author/committer emails allowed in pushed commits (one per line, exact match or *@domain).
+sesbot@nomimail.com
+*@users.noreply.github.com

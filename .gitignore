@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+
+# Local configuration, secrets and runtime data — never commit
+.env
+.env.*
+!.env.example
+config.yaml
+!config.example.yaml
+data/
+*.sqlite
+*.sqlite-*
+audit*.jsonl
+
+# Real mail samples must be anonymized before they go into test fixtures
+fixtures/private/

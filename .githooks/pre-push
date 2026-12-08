@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Blocks pushes that would publish secrets or personal data.
+#  1. Author/committer emails must be in .githooks/allowed-commit-emails.
+#  2. gitleaks scans the pushed commits for secrets.
+#  3. Personal denylist (never committed): patterns from .git/info/leak-denylist and
+#     ~/.config/git/leak-denylist are searched in pushed diffs, messages and identities.
+# Enable once per clone:  git config core.hooksPath .githooks
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+fail=0
+
+run_gitleaks() {
+  if command -v gitleaks >/dev/null; then gitleaks "$@"
+  elif command -v mise >/dev/null; then mise exec -- gitleaks "$@"
+  else echo "pre-push: gitleaks not found (install it, e.g. 'mise install')." >&2; return 2; fi
+}
+
+email_allowed() {
+  local email=$1 pattern
+  while IFS= read -r pattern; do
+    [[ -z $pattern || $pattern == \#* ]] && continue
+    if [[ $pattern == \*@* ]]; then [[ $email == *"${pattern#\*}" ]] && return 0
+    else [[ $email == "$pattern" ]] && return 0; fi
+  done < "$root/.githooks/allowed-commit-emails"
+  return 1
+}
+
+denylists=()
+for f in "$root/.git/info/leak-denylist" "$HOME/.config/git/leak-denylist"; do
+  [[ -s $f ]] && denylists+=("$f")
+done
+[[ ${#denylists[@]} -eq 0 ]] && echo "pre-push: warning: no personal denylist found (.git/info/leak-denylist)." >&2
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ $local_sha == "$zero" ]] && continue  # branch deletion
+  if [[ $remote_sha == "$zero" ]]; then range="$local_sha --not --remotes"
+  else range="$remote_sha..$local_sha"; fi
+  commits=$(git rev-list $range)
+  [[ -z $commits ]] && continue
+
+  # 1. identities
+  while read -r sha email; do
+    if ! email_allowed "$email"; then
+      echo "pre-push: commit ${sha:0:7} uses non-allowed email: $email" >&2; fail=1
+    fi
+  done < <(git log --format='%H %ae%n%H %ce' $range | sort -u)
+
+  # 2. secrets
+  first=$(echo "$commits" | tail -1)
+  if git rev-parse -q --verify "$first^" >/dev/null; then opts="$first^..$local_sha"; else opts="$local_sha"; fi
+  if ! run_gitleaks git --no-banner --redact --log-level warn --log-opts="$opts" "$root"; then
+    echo "pre-push: gitleaks reported findings (or failed)." >&2; fail=1
+  fi
+
+  # 3. personal denylist
+  for f in "${denylists[@]}"; do
+    patterns=$(grep -v -e '^\s*#' -e '^\s*$' "$f" || true)
+    [[ -z $patterns ]] && continue
+    if hits=$(git log -p --format='%H%n%an <%ae>%n%cn <%ce>%n%B' $range | grep -n -i -F -f <(echo "$patterns")); then
+      echo "pre-push: personal denylist match ($f):" >&2
+      echo "$hits" | cut -c1-200 >&2; fail=1
+    fi
+  done
+done
+
+if [[ $fail -ne 0 ]]; then
+  echo "pre-push: push blocked. Fix the commits (rewrite history) before pushing." >&2
+  exit 1
+fi
