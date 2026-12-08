@@ -1,0 +1,53 @@
+// Usage: scripts/with-secrets npm run dry-run -- [config.yaml] [--last N]
+// Classifies the newest inbox messages of every account and prints what would happen. Moves nothing.
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { AuditLog } from '../audit.ts';
+import { parseConfig } from '../config.ts';
+import { dryRunInbox } from '../dry-run.ts';
+import { ImapMailbox } from '../imap.ts';
+import { parseRules, selectLanguages, type Rule } from '../rules.ts';
+
+const { values, positionals } = parseArgs({ options: { last: { type: 'string', default: '50' } }, allowPositionals: true });
+const last = Number(values.last);
+if (!Number.isInteger(last) || last < 1) throw new Error('--last must be a positive integer');
+
+const config = parseConfig(readFileSync(positionals[0] ?? 'config.yaml', 'utf8'), process.env);
+
+function loadRules(dir: string, source: string): Rule[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((file) => file.endsWith('.yaml'))
+    .sort()
+    .flatMap((file) => parseRules(readFileSync(join(dir, file), 'utf8'), `${source}/${file}`));
+}
+
+const context = {
+  personalRules: selectLanguages(loadRules('rules/personal', 'personal'), config.languages),
+  communityRules: selectLanguages(loadRules('rules/community', 'community'), config.languages),
+  protectedBrands: config.protectedBrands,
+};
+
+mkdirSync('data', { recursive: true, mode: 0o700 });
+const audit = AuditLog.open('data/audit.jsonl');
+
+for (const account of config.accounts) {
+  const mailbox = await ImapMailbox.connect(account);
+  try {
+    await mailbox.checkFolders().catch((error: Error) => console.warn(`warning: ${error.message} (dry run: not created)`));
+    const results = await dryRunInbox(mailbox, account, context, audit, last);
+
+    console.log(`\n${account.name}: newest ${results.length} inbox messages`);
+    const counts = new Map<string, number>();
+    for (const r of results) {
+      counts.set(r.decision.folder, (counts.get(r.decision.folder) ?? 0) + 1);
+      const reason = r.decision.reason.kind === 'rule' ? r.decision.reason.ruleId : r.decision.reason.kind;
+      const auth = r.auth.alignedDomain ?? `unaligned (dmarc=${r.auth.dmarc})`;
+      console.log([r.decision.folder.padEnd(13), reason.padEnd(30), r.from.padEnd(40), auth.padEnd(28), r.subject.slice(0, 60)].join(' '));
+    }
+    console.log(`summary: ${[...counts].map(([folder, n]) => `${folder} ${n}`).join(', ')}`);
+  } finally {
+    await mailbox.close();
+  }
+}
