@@ -12,7 +12,7 @@ the user's folder moves. See `MARKET_RESEARCH.md` and `docs/backlog/` for contex
 
 ## Workflow
 
-- Always commit; don't wait to be asked. Commit as the repo-local git identity ("Simon Agent").
+- Always commit and push; don't wait to be asked. Commit as the repo-local git identity ("Simon Agent").
 - Strict TDD cycle, one commit per step:
   1. Write tests first → commit the **red** tests.
   2. Implement → commit with tests **green**.
