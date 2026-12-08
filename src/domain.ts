@@ -32,6 +32,7 @@ export type DecisionReason =
   | { readonly kind: 'rule'; readonly ruleId: string; readonly source: string }
   | { readonly kind: 'forged-brand'; readonly brand: string }
   | { readonly kind: 'display-name-address'; readonly address: string }
+  | { readonly kind: 'display-name-brand'; readonly brand: string }
   | { readonly kind: 'heuristic'; readonly name: string }
   | { readonly kind: 'default' };
 

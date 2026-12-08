@@ -111,13 +111,70 @@ describe('decide', () => {
       expect(decide(msg, auth, context).folder).toBe('inbox');
     });
 
-    test('runs before personal rules', () => {
+    test('an authenticated personal rule wins (contact forms)', () => {
       const ctx: PipelineContext = {
         ...context,
-        personalRules: parseRules('- id: p\n  match: { from: x@random.ru }\n  action: inbox', 'personal'),
+        personalRules: parseRules('- id: form\n  match: { from: noreply@webflow.com }\n  action: inbox', 'personal'),
+      };
+      const msg = message({ from: 'noreply@webflow.com', fromName: 'jane@gmail.com' });
+      expect(decide(msg, authenticated('webflow.com'), ctx).reason).toEqual({
+        kind: 'rule',
+        ruleId: 'form',
+        source: 'personal',
+      });
+    });
+
+    test('a personal rule without require_auth does not override it', () => {
+      const ctx: PipelineContext = {
+        ...context,
+        personalRules: parseRules(
+          '- id: p\n  match: { from: x@random.ru, require_auth: false }\n  action: inbox',
+          'personal',
+        ),
       };
       const msg = message({ from: 'x@random.ru', fromName: 'admin@bank.com' });
-      expect(decide(msg, auth, ctx).folder).toBe('spam');
+      expect(decide(msg, unauthenticated, ctx).folder).toBe('spam');
+    });
+
+    test('community rules do not override it', () => {
+      const msg = message({ from: 'orders@shop.com', fromName: 'admin@bank.com' });
+      expect(decide(msg, authenticated('shop.com'), context).folder).toBe('spam');
+    });
+  });
+
+  describe('protected brand in the display name', () => {
+    const auth = authenticated('random.ru');
+
+    test('a brand name from another domain is spam', () => {
+      const msg = message({ from: 'x@random.ru', fromName: 'Apple Support' });
+      expect(decide(msg, auth, context)).toEqual({
+        folder: 'spam',
+        reason: { kind: 'display-name-brand', brand: 'apple.com' },
+      });
+    });
+
+    test('matching ignores case', () => {
+      expect(decide(message({ from: 'x@random.ru', fromName: 'PAYPAL' }), auth, context).folder).toBe('spam');
+    });
+
+    test('only whole words count', () => {
+      expect(decide(message({ from: 'x@random.ru', fromName: 'John Appleseed' }), auth, context).folder).toBe(
+        'inbox',
+      );
+    });
+
+    test('the brand itself may use its name', () => {
+      const msg = message({ from: 'no_reply@email.apple.com', fromName: 'Apple' });
+      expect(decide(msg, authenticated('apple.com'), context).folder).toBe('notifications');
+    });
+
+    test('an authenticated personal rule wins', () => {
+      const ctx: PipelineContext = {
+        ...context,
+        personalRules: parseRules('- id: p\n  match: { from: x@random.ru }\n  action: papertrail', 'personal'),
+      };
+      const msg = message({ from: 'x@random.ru', fromName: 'Apple Store Reseller' });
+      expect(decide(msg, auth, ctx).folder).toBe('papertrail');
     });
   });
 
