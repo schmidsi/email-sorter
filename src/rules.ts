@@ -119,7 +119,7 @@ export function isAuthenticated(domain: string, auth: AuthVerdict): boolean {
   return auth.alignedDomain !== null && isSameOrSubdomain(domain, auth.alignedDomain.toLowerCase());
 }
 
-function isSameOrSubdomain(domain: string, parent: string): boolean {
+export function isSameOrSubdomain(domain: string, parent: string): boolean {
   return domain === parent || domain.endsWith(`.${parent}`);
 }
 

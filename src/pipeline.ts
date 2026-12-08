@@ -1,5 +1,5 @@
 import type { AuthVerdict, Decision, Message } from './domain.ts';
-import { findMatchingRule, isAuthenticated, senderDomain, type Rule } from './rules.ts';
+import { findMatchingRule, isAuthenticated, isSameOrSubdomain, senderDomain, type Rule } from './rules.ts';
 
 export interface PipelineContext {
   readonly personalRules: readonly Rule[];
@@ -15,7 +15,7 @@ export interface PipelineContext {
 export function decide(message: Message, auth: AuthVerdict, context: PipelineContext): Decision {
   const domain = senderDomain(message);
 
-  const brand = context.protectedBrands.find((b) => domain === b || domain.endsWith(`.${b}`));
+  const brand = context.protectedBrands.find((b) => isSameOrSubdomain(domain, b));
   if (brand !== undefined && !isAuthenticated(domain, auth)) {
     return { folder: 'spam', reason: { kind: 'forged-brand', brand } };
   }
