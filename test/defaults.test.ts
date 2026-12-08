@@ -50,8 +50,47 @@ describe('default rule pack', () => {
     }
   });
 
+  test('no-reply and notification words anywhere in the local part are notifications', () => {
+    for (const from of [
+      'google-noreply@google.com',
+      'drive-shares-dm-noreply@google.com',
+      'noreply-accounts@google.com',
+      'do_not_reply@bank.com',
+      'no_reply@x.io',
+      'github-notifications@x.io',
+      'account.alerts@bank.com',
+      'noreply+bounce@x.io',
+    ]) {
+      expect(folderOf(message({ from })), from).toBe('notifications');
+    }
+  });
+
+  test('notification words must stand alone in the local part', () => {
+    for (const from of ['snoreply@x.io', 'alertsmith@x.io', 'reply@x.io', 'jane@noreply.example.com']) {
+      expect(folderOf(message({ from })), from).toBe('inbox');
+    }
+  });
+
+  test('news and newsletter senders are newsletters', () => {
+    for (const from of [
+      'newsletter@news.brunchelectronik.com',
+      'news@brand.com',
+      'xyz-newsletter@brand.com',
+      'newsletters.de@brand.com',
+      'news+promo@brand.com',
+    ]) {
+      expect(folderOf(message({ from })), from).toBe('newsletter');
+    }
+  });
+
+  test('news words must stand alone in the local part', () => {
+    for (const from of ['newsroom@paper.com', 'goodnews@x.io', 'jane@news.example.com']) {
+      expect(folderOf(message({ from })), from).toBe('inbox');
+    }
+  });
+
   test('List-Unsubscribe alone is not enough for newsletter', () => {
-    expect(folderOf(message({ from: 'news@brand.com', headers: unsubscribe }))).toBe('inbox');
+    expect(folderOf(message({ from: 'hello@brand.com', headers: unsubscribe }))).toBe('inbox');
   });
 
   test('List-Unsubscribe plus a bulk marker is a newsletter', () => {
