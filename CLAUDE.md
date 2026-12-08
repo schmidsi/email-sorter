@@ -7,7 +7,8 @@ the user's folder moves. See `MARKET_RESEARCH.md` and `docs/backlog/` for contex
 
 - The service must never be able to send email. No SMTP code, no reply/forward features.
 - The LLM gets no tools. It returns one label from a fixed enum.
-- Mailbox actions are limited to MOVE between configured folders.
+- Mailbox actions are limited to MOVE between configured folders and CREATE of missing configured
+  folders. Never delete, rename, append, expunge or change flags.
 - Every action goes to the append-only audit log.
 
 ## Workflow

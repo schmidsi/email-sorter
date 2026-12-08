@@ -31,8 +31,8 @@
 
 | Component | Responsibility | Pure? |
 |---|---|---|
-| **ImapMailbox** | The only IMAP adapter. Exposes `list`, `fetch(headers/body)`, `move(uid, from, to)`, and `idle`. **No** `delete`, `append`, `expunge` or flag changes. `move` rejects folders outside the configured set. | no |
-| **Watcher** | Per account: IDLE on INBOX for new mail. Polls managed folders every N minutes using CONDSTORE/MODSEQ (cheap "what changed" queries) to detect user moves. IMAP IDLE watches one folder per connection, hence polling. | no |
+| **ImapMailbox** | The only IMAP adapter. Exposes `checkFolders`, `createFolders` (missing configured folders only), `fetchSince` (BODY.PEEK, no `\Seen`), `move(uid, from, to)` and `watchInbox` (IDLE on its own connection). **No** `delete`, `rename`, `append`, `expunge` or flag changes. `move` rejects anything but sorting folders. A capability test pins this surface. | no |
+| **Watcher** | Per account: IDLE on INBOX for new mail. Polls managed folders every N minutes to detect user moves: with CONDSTORE/MODSEQ (cheap "what changed" queries) where the server supports it, otherwise by comparing each folder's UID list with the last poll. Both paths are required. IMAP IDLE watches one folder per connection, hence polling. | no |
 | **MoveTracker** | SQLite: `(account, message_key) → folder, placed_by (system/user), placed_at`. `message_key` = Gmail `X-GM-MSGID` or `Message-ID` (+ hash fallback). We record *our* moves before doing them, so any other folder change is a user move. | no |
 | **AuthVerifier** | Produces `AuthVerdict {dkim, spf, dmarc, aligned_domain, signed_headers}`. Uses the receiving server's `Authentication-Results` (Fastmail and Gmail both add it) plus our own DKIM verification where we need to know *which headers* were signed (one-click unsubscribe). | yes* |
 | **Pipeline** | `(Message, AuthVerdict, Rules) → Decision`. Order: forged brand (unauthenticated mail from a protected domain) → authenticated personal rules → display-name checks (another address or a protected brand name in the display name → Spam) → remaining personal rules → community rules, including the built-in `rules/community/defaults.yaml` → LLM → default Inbox. Every decision carries a `reason`. | yes |
@@ -82,8 +82,8 @@ case-insensitive.
 ## Testing
 
 - Pure core: unit tests (most of the TDD happens here).
-- Adapters: integration tests against a real IMAP server in Docker (GreenMail or Dovecot),
-  including MOVE, CONDSTORE and IDLE.
+- Adapters: integration tests against real IMAP servers in Docker via Testcontainers: GreenMail
+  (no CONDSTORE, covers the fallback path) and Dovecot (CONDSTORE), including MOVE and IDLE.
 - Fixtures: anonymized real headers from Fastmail and Gmail (auth results, List-*, Feedback-ID).
 - LLM: classifier tests with a fake; separate opt-in eval script against real mail samples.
 

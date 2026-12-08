@@ -8,3 +8,5 @@
   the local `chattr +a` file.
 - Image hardening: distroless, non-root, read-only root fs, drop all capabilities, seccomp.
 - Dependency pinning + automated updates; SBOM.
+- Leak protection: add deployment domains and server IPs (Coolify/Hetzner) to the personal
+  denylist (`~/.config/git/leak-denylist`, never in the repo).
