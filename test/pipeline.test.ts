@@ -1,0 +1,126 @@
+import { describe, expect, test } from 'vitest';
+import { decide, type PipelineContext } from '../src/pipeline.ts';
+import { parseRules } from '../src/rules.ts';
+import { authenticated, message, unauthenticated } from './fixtures.ts';
+
+const context: PipelineContext = {
+  personalRules: parseRules(
+    `
+- id: p-news
+  match: { from: news@shop.com }
+  action: ignore
+- id: p-apple
+  match: { from: no_reply@email.apple.com }
+  action: notifications
+`,
+    'personal',
+  ),
+  communityRules: parseRules(
+    `
+- id: c-news
+  match: { from: news@shop.com }
+  action: newsletter
+- id: c-receipts
+  match: { from_domain: shop.com }
+  action: papertrail
+`,
+    'community:shops',
+  ),
+  protectedBrands: ['apple.com', 'paypal.com'],
+};
+
+describe('decide', () => {
+  test('personal rules beat community rules', () => {
+    const decision = decide(message({ from: 'news@shop.com' }), authenticated('shop.com'), context);
+    expect(decision).toEqual({ folder: 'ignore', reason: { kind: 'rule', ruleId: 'p-news', source: 'personal' } });
+  });
+
+  test('community rules apply when no personal rule matches', () => {
+    const decision = decide(message({ from: 'orders@shop.com' }), authenticated('shop.com'), context);
+    expect(decision).toEqual({
+      folder: 'papertrail',
+      reason: { kind: 'rule', ruleId: 'c-receipts', source: 'community:shops' },
+    });
+  });
+
+  test('a community rule matching more specifically does not beat a personal rule', () => {
+    const ctx: PipelineContext = {
+      ...context,
+      personalRules: parseRules('- id: p\n  match: { from_domain: shop.com }\n  action: inbox', 'personal'),
+    };
+    expect(decide(message({ from: 'news@shop.com' }), authenticated('shop.com'), ctx).folder).toBe('inbox');
+  });
+
+  describe('forged brands', () => {
+    test('unauthenticated mail from a protected brand domain is spam', () => {
+      const decision = decide(message({ from: 'security@apple.com' }), unauthenticated, context);
+      expect(decision).toEqual({ folder: 'spam', reason: { kind: 'forged-brand', brand: 'apple.com' } });
+    });
+
+    test('subdomains of a protected brand count too', () => {
+      expect(decide(message({ from: 'x@id.apple.com' }), unauthenticated, context).folder).toBe('spam');
+    });
+
+    test('the forged-brand check runs before personal rules', () => {
+      const ctx: PipelineContext = {
+        ...context,
+        personalRules: parseRules(
+          '- id: p\n  match: { from: no_reply@email.apple.com, require_auth: false }\n  action: inbox',
+          'personal',
+        ),
+      };
+      expect(decide(message({ from: 'no_reply@email.apple.com' }), unauthenticated, ctx).folder).toBe('spam');
+    });
+
+    test('authenticated mail from the brand passes through to the rules', () => {
+      const decision = decide(message({ from: 'no_reply@email.apple.com' }), authenticated('apple.com'), context);
+      expect(decision.folder).toBe('notifications');
+    });
+
+    test('lookalike domains are not treated as the brand', () => {
+      expect(decide(message({ from: 'x@notapple.com' }), unauthenticated, context).folder).toBe('inbox');
+    });
+  });
+
+  describe('header heuristics', () => {
+    const auth = authenticated('example.com');
+
+    test('Auto-Submitted mail is a notification', () => {
+      const msg = message({ headers: { 'auto-submitted': ['auto-generated'] } });
+      expect(decide(msg, auth, context)).toEqual({
+        folder: 'notifications',
+        reason: { kind: 'heuristic', name: 'auto-submitted' },
+      });
+    });
+
+    test('Auto-Submitted: no is a human message', () => {
+      const msg = message({ headers: { 'auto-submitted': ['no'] } });
+      expect(decide(msg, auth, context).folder).toBe('inbox');
+    });
+
+    test('bulk mail with List-Unsubscribe is a newsletter', () => {
+      const msg = message({ headers: { 'list-unsubscribe': ['<https://example.com/u>'] } });
+      expect(decide(msg, auth, context)).toEqual({
+        folder: 'newsletter',
+        reason: { kind: 'heuristic', name: 'list-unsubscribe' },
+      });
+    });
+
+    test('Precedence: bulk is a newsletter', () => {
+      const msg = message({ headers: { precedence: ['Bulk'] } });
+      expect(decide(msg, auth, context).reason).toEqual({ kind: 'heuristic', name: 'precedence-bulk' });
+    });
+
+    test('rules beat heuristics', () => {
+      const msg = message({ from: 'news@shop.com', headers: { 'list-unsubscribe': ['<https://shop.com/u>'] } });
+      expect(decide(msg, authenticated('shop.com'), context).folder).toBe('ignore');
+    });
+  });
+
+  test('unknown mail without signals defaults to the inbox', () => {
+    expect(decide(message({ from: 'friend@home.net' }), authenticated('home.net'), context)).toEqual({
+      folder: 'inbox',
+      reason: { kind: 'default' },
+    });
+  });
+});
