@@ -10,7 +10,7 @@ export interface PipelineContext {
 
 /**
  * Decide where a message goes. Pure: same input, same decision.
- * Order: forged brand → personal rules → community rules → header heuristics → Inbox.
+ * Order: forged brand → foreign address in display name → personal rules → community rules → header heuristics → Inbox.
  */
 export function decide(message: Message, auth: AuthVerdict, context: PipelineContext): Decision {
   const domain = senderDomain(message);
@@ -18,6 +18,11 @@ export function decide(message: Message, auth: AuthVerdict, context: PipelineCon
   const brand = context.protectedBrands.find((b) => isSameOrSubdomain(domain, b));
   if (brand !== undefined && !isAuthenticated(domain, auth)) {
     return { folder: 'spam', reason: { kind: 'forged-brand', brand } };
+  }
+
+  const foreignAddress = addressesIn(message.fromName).find((address) => address !== message.from);
+  if (foreignAddress !== undefined) {
+    return { folder: 'spam', reason: { kind: 'display-name-address', address: foreignAddress } };
   }
 
   for (const rules of [context.personalRules, context.communityRules]) {
@@ -28,6 +33,11 @@ export function decide(message: Message, auth: AuthVerdict, context: PipelineCon
   }
 
   return headerHeuristic(message) ?? { folder: 'inbox', reason: { kind: 'default' } };
+}
+
+/** Email addresses appearing anywhere in a text, lowercased. */
+function addressesIn(text: string): string[] {
+  return (text.match(/[^\s<>()"',;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,}/gi) ?? []).map((a) => a.toLowerCase());
 }
 
 function headerHeuristic(message: Message): Decision | undefined {
