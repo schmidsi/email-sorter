@@ -11,7 +11,7 @@ export interface PipelineContext {
 /**
  * Decide where a message goes. Pure: same input, same decision.
  * Order: forged brand → authenticated personal rules → display-name checks → remaining personal rules →
- * community rules → header heuristics → Inbox.
+ * community rules (including the default pack) → Inbox.
  */
 export function decide(message: Message, auth: AuthVerdict, context: PipelineContext): Decision {
   const domain = senderDomain(message);
@@ -32,7 +32,7 @@ export function decide(message: Message, auth: AuthVerdict, context: PipelineCon
   const rule = personal ?? findMatchingRule(context.communityRules, message, auth);
   if (rule !== undefined) return ruleDecision(rule);
 
-  return headerHeuristic(message) ?? { folder: 'inbox', reason: { kind: 'default' } };
+  return { folder: 'inbox', reason: { kind: 'default' } };
 }
 
 function ruleDecision(rule: Rule): Decision {
@@ -58,21 +58,4 @@ function brandName(domain: string): string {
 /** Email addresses appearing anywhere in a text, lowercased. */
 function addressesIn(text: string): string[] {
   return (text.match(/[^\s<>()"',;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,}/gi) ?? []).map((a) => a.toLowerCase());
-}
-
-function headerHeuristic(message: Message): Decision | undefined {
-  const header = (name: string) => message.headers[name]?.[0]?.trim().toLowerCase();
-
-  const autoSubmitted = header('auto-submitted');
-  if (autoSubmitted !== undefined && autoSubmitted !== 'no') {
-    return { folder: 'notifications', reason: { kind: 'heuristic', name: 'auto-submitted' } };
-  }
-  if (header('list-unsubscribe') !== undefined) {
-    return { folder: 'newsletter', reason: { kind: 'heuristic', name: 'list-unsubscribe' } };
-  }
-  const precedence = header('precedence');
-  if (precedence === 'bulk' || precedence === 'list') {
-    return { folder: 'newsletter', reason: { kind: 'heuristic', name: 'precedence-bulk' } };
-  }
-  return undefined;
 }

@@ -35,7 +35,7 @@
 | **Watcher** | Per account: IDLE on INBOX for new mail. Polls managed folders every N minutes using CONDSTORE/MODSEQ (cheap "what changed" queries) to detect user moves. IMAP IDLE watches one folder per connection, hence polling. | no |
 | **MoveTracker** | SQLite: `(account, message_key) → folder, placed_by (system/user), placed_at`. `message_key` = Gmail `X-GM-MSGID` or `Message-ID` (+ hash fallback). We record *our* moves before doing them, so any other folder change is a user move. | no |
 | **AuthVerifier** | Produces `AuthVerdict {dkim, spf, dmarc, aligned_domain, signed_headers}`. Uses the receiving server's `Authentication-Results` (Fastmail and Gmail both add it) plus our own DKIM verification where we need to know *which headers* were signed (one-click unsubscribe). | yes* |
-| **Pipeline** | `(Message, AuthVerdict, Rules) → Decision`. Order: forged-brand check → personal rules → community rules → header heuristics (List-Id, List-Unsubscribe, Auto-Submitted, Feedback-ID) → LLM → default Inbox. Every decision carries a `reason`. | yes |
+| **Pipeline** | `(Message, AuthVerdict, Rules) → Decision`. Order: forged brand (unauthenticated mail from a protected domain) → authenticated personal rules → display-name checks (another address or a protected brand name in the display name → Spam) → remaining personal rules → community rules, including the built-in `rules/community/defaults.yaml` → LLM → default Inbox. Every decision carries a `reason`. | yes |
 | **Classifier** | Interface `classify(ClassifierInput) → {label, reason}` so models are swappable (Anthropic, local model, decision model, ...). First implementation: Anthropic API, `claude-haiku-5-5`, model id from config. Input: selected headers + truncated plain-text body, marked as untrusted data. Output: structured output constrained to the label enum. No tools, no follow-up turns. | no |
 | **Learner** | `(UserMove, Message, AuthVerdict) → RuleChange?`. Encodes the "no rule if" exceptions: auth failed, target is Archive, bulk cleanup of old mail, mixed sender (needs a narrower key). | yes |
 | **RuleStore** | Reads `rules/personal.yaml` and `rules/community/*.yaml`, writes personal rules atomically (temp file + rename), reloads on external edits. `rules/` is a git repo inside the volume; every learned rule is a commit (via `isomorphic-git`, so the image needs no git binary). | no |
@@ -50,7 +50,7 @@
 ```yaml
 - id: r_2026-12-03_a1b2
   match:
-    from: annoying@idiot.com        # or from_domain, list_id, subject_regex, header
+    from: annoying@idiot.com        # or from_domain, list_id, from_regex, subject_regex, headers
     require_auth: true              # default; only matches DKIM/DMARC-aligned mail
   action: ignore                    # inbox | newsletter | papertrail | notifications | ignore | spam
   source: learned                   # learned | manual | community:<pack>
@@ -59,7 +59,9 @@
 ```
 
 Precedence: personal > community. Within a file, the most specific match wins (sender + list_id
-beats sender, which beats domain).
+beats sender, which beats domain). Pattern conditions (`from_regex`, `subject_regex`, `headers`) narrow
+a rule but don't rank it; between equally specific rules, the earlier one in the file wins. Regexes are
+case-insensitive.
 
 ## Deployment
 
