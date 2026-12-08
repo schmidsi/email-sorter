@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import { isFolder, type AuthVerdict, type Folder, type Message } from './domain.ts';
+import { findDuplicate } from './util.ts';
 
 export interface RuleMatch {
   /** Exact sender address, lowercase. */
@@ -33,13 +34,10 @@ export function parseRules(text: string, source: string): Rule[] {
   if (doc === null || doc === undefined) return [];
   if (!Array.isArray(doc)) throw new RuleParseError(`${source}: expected a list of rules`);
 
-  const seen = new Set<string>();
-  return doc.map((raw: unknown, index) => {
-    const rule = parseRule(raw, source, `${source}[${index}]`);
-    if (seen.has(rule.id)) throw new RuleParseError(`${source}: duplicate rule id "${rule.id}"`);
-    seen.add(rule.id);
-    return rule;
-  });
+  const rules = doc.map((raw: unknown, index) => parseRule(raw, source, `${source}[${index}]`));
+  const duplicate = findDuplicate(rules.map((rule) => rule.id));
+  if (duplicate !== undefined) throw new RuleParseError(`${source}: duplicate rule id "${duplicate}"`);
+  return rules;
 }
 
 function parseRule(raw: unknown, source: string, where: string): Rule {

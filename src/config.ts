@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import { FOLDERS, type Folder } from './domain.ts';
+import { findDuplicate } from './util.ts';
 
 /** Folders the service reads but never moves into: Archive (learning) and Unsubscribe (action queue). */
 const OPTIONAL_FOLDERS = ['archive', 'unsubscribe'] as const;
@@ -49,8 +50,7 @@ export function parseConfig(text: string, env: Env): Config {
     throw new ConfigError('accounts must list at least one account');
   }
   const accounts = raw.accounts.map((account, i) => parseAccount(account, `accounts[${i}]`, env));
-  const names = accounts.map((a) => a.name);
-  const duplicate = names.find((name, i) => names.indexOf(name) !== i);
+  const duplicate = findDuplicate(accounts.map((a) => a.name));
   if (duplicate !== undefined) throw new ConfigError(`duplicate account name "${duplicate}"`);
 
   return {
@@ -90,8 +90,7 @@ function parseFolders(value: unknown, where: string): FolderMap {
     folders[key] = string(raw[key], `${where}.${key}`);
   }
 
-  const names = Object.values(folders);
-  const duplicate = names.find((name, i) => names.indexOf(name) !== i);
+  const duplicate = findDuplicate(Object.values(folders));
   if (duplicate !== undefined) throw new ConfigError(`${where}: folder "${duplicate}" is mapped twice`);
 
   return folders as FolderMap;
