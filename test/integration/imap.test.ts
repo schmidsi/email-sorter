@@ -85,7 +85,7 @@ describe('ImapMailbox', () => {
   test('exposes only read and move capabilities', () => {
     // A capability test: adding delete/append/flag/send methods must be a deliberate change here.
     const methods = Object.getOwnPropertyNames(ImapMailbox.prototype).filter((name) => name !== 'constructor');
-    expect(methods.sort()).toEqual(['checkFolders', 'close', 'createFolders', 'fetchSince', 'move', 'watchInbox']);
+    expect(methods.sort()).toEqual(['checkFolders', 'close', 'createFolders', 'fetchSince', 'move', 'uidNext', 'watchInbox']);
   });
 
   test('verifies TLS certificates by default (GreenMail uses a self-signed one)', async () => {
@@ -142,6 +142,11 @@ describe('ImapMailbox', () => {
       const newer = await mailbox.fetchSince('inbox', all[0]!.uid);
       expect(newer.map((m) => m.uid)).toEqual([all[1]!.uid]);
       expect(await mailbox.fetchSince('inbox', all[1]!.uid)).toEqual([]);
+    });
+
+    test('uidNext is one above the newest UID', async () => {
+      const newest = (await mailbox.fetchSince('inbox', 0)).at(-1)!;
+      expect(await mailbox.uidNext('inbox')).toBe(newest.uid + 1);
     });
 
     test('fetching does not mark mail as read', async () => {

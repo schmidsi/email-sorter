@@ -1,0 +1,101 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { AuditLog } from '../src/audit.ts';
+import type { AccountConfig } from '../src/config.ts';
+import { dryRunInbox, type InboxSource } from '../src/dry-run.ts';
+import type { RawMessage } from '../src/imap.ts';
+import type { PipelineContext } from '../src/pipeline.ts';
+import { parseRules } from '../src/rules.ts';
+
+const account: AccountConfig = {
+  name: 'test',
+  host: 'imap.example.net',
+  port: 993,
+  username: 'me@example.net',
+  password: 'secret',
+  authservId: 'mx.example.net',
+  folders: {
+    inbox: 'INBOX',
+    newsletter: 'Newsletter',
+    papertrail: 'Papertrail',
+    notifications: 'Notifications',
+    ignore: 'Ignore',
+    spam: 'Spam',
+  },
+};
+
+const context: PipelineContext = {
+  personalRules: [],
+  communityRules: parseRules('- id: news\n  match: { from_domain: news.example.org }\n  action: newsletter\n', 'community'),
+  protectedBrands: [],
+};
+
+function raw(uid: number, from: string, authResults?: string): RawMessage {
+  const lines = [
+    ...(authResults === undefined ? [] : [`Authentication-Results: ${authResults}`]),
+    `From: ${from}`,
+    `Subject: Message ${uid}`,
+    `Message-ID: <m${uid}@example.org>`,
+    '',
+    'Body',
+    '',
+  ];
+  return { uid, source: Buffer.from(lines.join('\r\n')) };
+}
+
+/** Fake inbox. Note it has no move method: a dry run can't move anything. */
+function inbox(messages: RawMessage[]): InboxSource {
+  return {
+    uidNext: async () => Math.max(0, ...messages.map((m) => m.uid)) + 1,
+    fetchSince: async (_label, afterUid) => messages.filter((m) => m.uid > afterUid),
+  };
+}
+
+const passing = 'mx.example.net; dkim=pass header.d=news.example.org; dmarc=pass header.from=news.example.org';
+
+const messages = [
+  raw(1, 'a@example.org'),
+  raw(2, 'b@example.org'),
+  raw(3, 'Example News <hello@news.example.org>', passing),
+  raw(4, 'Example News <hello@news.example.org>'), // unauthenticated: the rule requires auth
+];
+
+function audit(): { log: AuditLog; lines: () => Record<string, unknown>[] } {
+  const path = join(mkdtempSync(join(tmpdir(), 'dry-run-')), 'audit.jsonl');
+  const log = AuditLog.open(path);
+  return { log, lines: () => readFileSync(path, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) };
+}
+
+describe('dryRunInbox', () => {
+  test('classifies only the newest messages, oldest first', async () => {
+    const results = await dryRunInbox(inbox(messages), account, context, audit().log, 2);
+    expect(results.map((r) => [r.uid, r.decision.folder])).toEqual([
+      [3, 'newsletter'],
+      [4, 'inbox'],
+    ]);
+    expect(results[0]).toMatchObject({ messageId: '<m3@example.org>', from: 'hello@news.example.org', subject: 'Message 3' });
+  });
+
+  test('writes one dry-run decision per message to the audit log', async () => {
+    const { log, lines } = audit();
+    await dryRunInbox(inbox(messages), account, context, log, 1);
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        event: 'decision',
+        dry_run: true,
+        account: 'test',
+        uid: 4,
+        message_id: '<m4@example.org>',
+        from: 'hello@news.example.org',
+        folder: 'inbox',
+        reason: { kind: 'default' },
+      }),
+    ]);
+  });
+
+  test('handles an empty inbox', async () => {
+    expect(await dryRunInbox(inbox([]), account, context, audit().log, 10)).toEqual([]);
+  });
+});
