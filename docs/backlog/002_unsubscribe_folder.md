@@ -1,4 +1,4 @@
-# Unsubscribe folder (under discussion)
+# Unsubscribe folder (decided: safe version)
 
 ## Idea (from Simon)
 
@@ -14,7 +14,9 @@ falls back to replying "unsubscribe" if that fails, and creates an Ignore rule f
   "confirm subscription" or "approve login".
 - Unsubscribing from spam confirms the address is live → more spam.
 
-## Proposed safe version
+## Decision: safe version (agreed 2026-12-03)
+
+No reply fallback, no following body links. Mail without RFC 8058 support is suspicious anyway.
 
 1. Moving to Unsubscribe **always** creates an Ignore rule for the sender (the part that
    matters most and is risk-free).

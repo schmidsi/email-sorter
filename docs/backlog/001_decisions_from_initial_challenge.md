@@ -73,7 +73,7 @@ Source: discussion of [000_initial_prompt.md](000_initial_prompt.md), 2026-12-03
 - License: **MIT**.
 - Build new (no Inbox Zero fork). The system is built around **IMAP**. Gmail is connected via
   IMAP with an app password, not the Gmail API.
-- Unsubscribe folder: proposed, under discussion → [002_unsubscribe_folder.md](002_unsubscribe_folder.md).
+- Unsubscribe folder: decided (one-click RFC 8058 only, always Ignore rule) → [002_unsubscribe_folder.md](002_unsubscribe_folder.md).
 
 ## Process
 
