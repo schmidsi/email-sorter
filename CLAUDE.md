@@ -1,0 +1,19 @@
+# email-sorter
+
+Self-hosted, open-source (MIT) service that sorts incoming mail into folders and learns from
+the user's folder moves. See `MARKET_RESEARCH.md` and `docs/backlog/` for context and decisions.
+
+## Non-negotiable security constraints
+
+- The service must never be able to send email. No SMTP code, no reply/forward features.
+- The LLM gets no tools. It returns one label from a fixed enum.
+- Mailbox actions are limited to MOVE between configured folders.
+- Every action goes to the append-only audit log.
+
+## Workflow
+
+- Always commit; don't wait to be asked. Commit as the repo-local git identity ("Simon Agent").
+- Strict TDD cycle, one commit per step:
+  1. Write tests first → commit the **red** tests.
+  2. Implement → commit with tests **green**.
+  3. Refactor (easier to reason about, less code) → commit with tests **green**.
