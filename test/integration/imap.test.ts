@@ -85,7 +85,7 @@ describe('ImapMailbox', () => {
   test('exposes only read and move capabilities', () => {
     // A capability test: adding delete/append/flag/send methods must be a deliberate change here.
     const methods = Object.getOwnPropertyNames(ImapMailbox.prototype).filter((name) => name !== 'constructor');
-    expect(methods.sort()).toEqual(['checkFolders', 'close', 'fetchSince', 'move', 'watchInbox']);
+    expect(methods.sort()).toEqual(['checkFolders', 'close', 'createFolders', 'fetchSince', 'move', 'watchInbox']);
   });
 
   test('verifies TLS certificates by default (GreenMail uses a self-signed one)', async () => {
@@ -117,6 +117,20 @@ describe('ImapMailbox', () => {
       } finally {
         await missing.close();
       }
+    });
+
+    test('createFolders creates only the missing configured folders, once', async () => {
+      const config = { ...account, folders: { ...account.folders, papertrail: 'Receipts', unsubscribe: 'Sort/Unsubscribe' } };
+      const fresh = await ImapMailbox.connect(config, { tls: TEST_TLS });
+      try {
+        expect(await fresh.createFolders()).toEqual(['Receipts', 'Sort/Unsubscribe']);
+        await expect(fresh.checkFolders()).resolves.toBeUndefined();
+        expect(await fresh.createFolders()).toEqual([]);
+      } finally {
+        await fresh.close();
+      }
+      const paths = (await admin.list()).map((mailbox) => mailbox.path);
+      expect(paths).toEqual(expect.arrayContaining(['Receipts', 'Sort/Unsubscribe', 'Papertrail']));
     });
 
     test('fetchSince returns raw messages after a UID, oldest first', async () => {
