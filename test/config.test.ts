@@ -31,6 +31,7 @@ describe('parseConfig', () => {
           port: 993,
           username: 'me@example.com',
           password: 'app-password',
+          authservId: 'messagingengine.com',
           folders: {
             inbox: 'INBOX',
             newsletter: 'Newsletter',
@@ -61,6 +62,18 @@ ${minimal.replace('    username:', '    port: 1993\n    username:')}      archiv
     expect(config.accounts[0]?.port).toBe(1993);
     expect(config.accounts[0]?.folders.archive).toBe('Archive');
     expect(config.accounts[0]?.folders.unsubscribe).toBe('Unsubscribe');
+  });
+
+  test('authserv_id defaults for Fastmail and Gmail', () => {
+    const gmail = minimal.replace('imap.fastmail.com', 'imap.gmail.com');
+    expect(parseConfig(gmail, env).accounts[0]?.authservId).toBe('mx.google.com');
+  });
+
+  test('authserv_id is required for other providers and can be overridden', () => {
+    const other = minimal.replace('imap.fastmail.com', 'imap.example.net');
+    expect(() => parseConfig(other, env)).toThrow(/authserv_id/);
+    const explicit = other.replace('    username:', '    authserv_id: MX.Example.net\n    username:');
+    expect(parseConfig(explicit, env).accounts[0]?.authservId).toBe('mx.example.net');
   });
 
   test('a missing password env var is an error that names the variable', () => {
