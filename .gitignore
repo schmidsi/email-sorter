@@ -15,3 +15,6 @@ audit*.jsonl
 
 # Real mail samples must be anonymized before they go into test fixtures
 fixtures/private/
+
+# Vitest artifacts
+.vitest/
