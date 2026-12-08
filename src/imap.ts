@@ -17,9 +17,9 @@ export interface ConnectOptions {
 }
 
 /**
- * The only IMAP adapter. It can list folders, fetch messages without marking them read, watch the
- * inbox, and MOVE between configured folders. Nothing else: no delete, append, expunge or flag
- * changes. The underlying client is private, so the rest of the code can't reach it.
+ * The only IMAP adapter. It can list folders, create missing configured folders, fetch messages
+ * without marking them read, watch the inbox, and MOVE between configured folders. Nothing else:
+ * no delete, rename, append, expunge or flag changes. The underlying client is private, so the rest of the code can't reach it.
  */
 export class ImapMailbox {
   readonly #client: ImapFlow;
@@ -38,11 +38,17 @@ export class ImapMailbox {
     return new ImapMailbox(await openClient(account, options), account, options);
   }
 
-  /** Throws if a configured folder does not exist. The service never creates folders. */
+  /** Throws if a configured folder does not exist. */
   async checkFolders(): Promise<void> {
-    const existing = new Set((await this.#client.list()).map((mailbox) => mailbox.path));
-    const missing = Object.values(this.#account.folders).filter((path) => !existing.has(path));
-    if (missing.length > 0) throw new Error(`${this.#account.name}: missing folders: ${missing.sort().join(', ')}`);
+    const missing = await this.#missingFolders();
+    if (missing.length > 0) throw new Error(`${this.#account.name}: missing folders: ${missing.join(', ')}`);
+  }
+
+  /** Creates the configured folders that don't exist yet and returns their paths. Never touches others. */
+  async createFolders(): Promise<string[]> {
+    const missing = await this.#missingFolders();
+    for (const path of missing) await this.#client.mailboxCreate(path);
+    return missing;
   }
 
   /** Messages with a UID above `afterUid`, oldest first. Fetched with BODY.PEEK, so \Seen is untouched. */
@@ -88,6 +94,13 @@ export class ImapMailbox {
 
   async close(): Promise<void> {
     await Promise.allSettled([this.#client.logout(), this.#watcher?.logout()]);
+  }
+
+  async #missingFolders(): Promise<string[]> {
+    const existing = new Set((await this.#client.list()).map((mailbox) => mailbox.path));
+    return Object.values(this.#account.folders)
+      .filter((path) => !existing.has(path))
+      .sort();
   }
 
   #path(label: FolderLabel): string {
