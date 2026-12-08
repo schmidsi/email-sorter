@@ -19,4 +19,4 @@ the user's folder moves. See `MARKET_RESEARCH.md` and `docs/backlog/` for contex
   3. Refactor (easier to reason about, less code) → commit with tests **green**.
 - Default branch is `main`.
 - Leak protection: `git config core.hooksPath .githooks` once per clone. Never bypass the
-  pre-push hook (`--no-verify`). Personal patterns go in `.git/info/leak-denylist`, never in the repo.
+  pre-push hook (`--no-verify`). Personal patterns go in `.git/info/leak-denylist` (exceptions in `.git/info/leak-allowlist`), never in the repo.
