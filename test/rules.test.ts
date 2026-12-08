@@ -50,7 +50,7 @@ describe('parseRules', () => {
     expect(parseRules('', 'personal')).toEqual([]);
   });
 
-  test.for([
+  test.for<[string, string]>([
     ['not a list', 'id: r1'],
     ['missing id', '- match: { from: a@b.c }\n  action: inbox'],
     ['unknown action', '- id: r1\n  match: { from: a@b.c }\n  action: archive'],
