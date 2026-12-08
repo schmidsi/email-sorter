@@ -12,7 +12,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:unit": "vitest run --exclude 'test/integration/**'",
+    "test:integration": "vitest run test/integration"
   },
   "dependencies": {
     "imapflow": "2.12.2",
@@ -20,7 +22,6 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@types/mailparser": "3.9.0",
     "@types/node": "26.6.11",
     "testcontainers": "12.2.2",
     "typescript": "7.0.2",
