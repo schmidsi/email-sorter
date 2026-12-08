@@ -9,8 +9,12 @@ export interface RuleMatch {
   readonly from_domain?: string;
   /** Value inside the angle brackets of the List-Id header, lowercase. */
   readonly list_id?: string;
+  /** Case-insensitive regex tested against the full sender address. */
+  readonly from_regex?: string;
   /** Case-insensitive regex tested against the subject. */
   readonly subject_regex?: string;
+  /** Header name (lowercase) → case-insensitive regex. Each header must be present with a matching value. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export interface Rule {
@@ -27,7 +31,7 @@ export class RuleParseError extends Error {
   override name = 'RuleParseError';
 }
 
-const MATCH_KEYS = ['from', 'from_domain', 'list_id', 'subject_regex', 'require_auth'] as const;
+const MATCH_KEYS = ['from', 'from_domain', 'list_id', 'from_regex', 'subject_regex', 'headers', 'require_auth'] as const;
 
 export function parseRules(text: string, source: string): Rule[] {
   const doc: unknown = parse(text);
@@ -50,22 +54,23 @@ function parseRule(raw: unknown, source: string, where: string): Rule {
   const unknown = Object.keys(match).filter((key) => !(MATCH_KEYS as readonly string[]).includes(key));
   if (unknown.length > 0) throw new RuleParseError(`${where}: unknown match keys ${unknown.join(', ')}`);
 
-  const parsed: { -readonly [K in keyof RuleMatch]: string } = {};
+  const parsed: { -readonly [K in keyof RuleMatch]: RuleMatch[K] } = {};
   for (const key of ['from', 'from_domain', 'list_id'] as const) {
     const value = match[key];
     if (value === undefined) continue;
     if (typeof value !== 'string' || value === '') throw new RuleParseError(`${where}: ${key} must be a string`);
     parsed[key] = value.toLowerCase();
   }
-  const subjectRegex = match.subject_regex;
-  if (subjectRegex !== undefined) {
-    if (typeof subjectRegex !== 'string') throw new RuleParseError(`${where}: subject_regex must be a string`);
-    try {
-      new RegExp(subjectRegex, 'i');
-    } catch {
-      throw new RuleParseError(`${where}: invalid subject_regex`);
+  for (const key of ['from_regex', 'subject_regex'] as const) {
+    if (match[key] !== undefined) parsed[key] = regex(match[key], `${where}: ${key}`);
+  }
+  if (match.headers !== undefined) {
+    if (!isRecord(match.headers) || Object.keys(match.headers).length === 0) {
+      throw new RuleParseError(`${where}: headers must map header names to regexes`);
     }
-    parsed.subject_regex = subjectRegex;
+    parsed.headers = Object.fromEntries(
+      Object.entries(match.headers).map(([name, value]) => [name.toLowerCase(), regex(value, `${where}: headers.${name}`)]),
+    );
   }
   if (Object.keys(parsed).length === 0) throw new RuleParseError(`${where}: match needs at least one condition`);
 
@@ -75,7 +80,20 @@ function parseRule(raw: unknown, source: string, where: string): Rule {
   return { id, match: parsed, requireAuth, action, source };
 }
 
-/** The most specific rule matching the message, or undefined. Ties go to the earlier rule. */
+function regex(value: unknown, where: string): string {
+  if (typeof value !== 'string') throw new RuleParseError(`${where} must be a string`);
+  try {
+    new RegExp(value, 'i');
+  } catch {
+    throw new RuleParseError(`${where} is not a valid regex`);
+  }
+  return value;
+}
+
+/**
+ * The most specific rule matching the message, or undefined. Specificity comes only from identity
+ * conditions (sender > list > domain); pattern conditions narrow but don't rank. Ties go to the earlier rule.
+ */
 export function findMatchingRule(rules: readonly Rule[], message: Message, auth: AuthVerdict): Rule | undefined {
   let best: Rule | undefined;
   let bestScore = -1;
@@ -91,22 +109,26 @@ export function findMatchingRule(rules: readonly Rule[], message: Message, auth:
 }
 
 function matches(rule: Rule, message: Message, auth: AuthVerdict): boolean {
-  const { from, from_domain, list_id, subject_regex } = rule.match;
+  const { from, from_domain, list_id, from_regex, subject_regex, headers } = rule.match;
   const domain = senderDomain(message);
   if (rule.requireAuth && !isAuthenticated(domain, auth)) return false;
   if (from !== undefined && message.from !== from) return false;
   if (from_domain !== undefined && !isSameOrSubdomain(domain, from_domain)) return false;
   if (list_id !== undefined && listId(message) !== list_id) return false;
-  if (subject_regex !== undefined && !new RegExp(subject_regex, 'i').test(message.subject)) return false;
+  if (from_regex !== undefined && !test(from_regex, message.from)) return false;
+  if (subject_regex !== undefined && !test(subject_regex, message.subject)) return false;
+  for (const [name, pattern] of Object.entries(headers ?? {})) {
+    if (!(message.headers[name] ?? []).some((value) => test(pattern, value.trim()))) return false;
+  }
   return true;
 }
 
-/** Sender address beats domain; each extra condition breaks ties. */
+function test(pattern: string, value: string): boolean {
+  return new RegExp(pattern, 'i').test(value);
+}
+
 function specificity(match: RuleMatch): number {
-  const conditions = [match.from, match.from_domain, match.list_id, match.subject_regex].filter(
-    (value) => value !== undefined,
-  ).length;
-  return (match.from !== undefined ? 100 : 0) + conditions;
+  return (match.from ? 4 : 0) + (match.list_id ? 2 : 0) + (match.from_domain ? 1 : 0);
 }
 
 export function senderDomain(message: Message): string {
