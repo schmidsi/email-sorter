@@ -164,8 +164,9 @@ describe('ImapMailbox', () => {
     });
 
     test('watchInbox calls back when new mail arrives', async () => {
-      const arrived = new Promise<void>((resolve) => mailbox.watchInbox(resolve));
-      await new Promise((resolve) => setTimeout(resolve, 500)); // let IDLE start
+      let signal = () => {};
+      const arrived = new Promise<void>((resolve) => (signal = resolve));
+      await mailbox.watchInbox(() => signal()); // resolves once the watcher is listening
       await admin.append('INBOX', rawMessage(6));
       await expect(arrived).resolves.toBeUndefined();
     }, 15_000);
