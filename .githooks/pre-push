@@ -71,7 +71,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   # 3. personal denylist
-  for f in "${denylists[@]}"; do
+  for f in ${denylists[@]+"${denylists[@]}"}; do  # bash 3.2 + set -u: empty array is "unbound"
     patterns=$(grep -v -e '^\s*#' -e '^\s*$' "$f" || true)
     [[ -z $patterns ]] && continue
     if hits=$(git log -p --format='%H%n%an <%ae>%n%cn <%ce>%n%B' $range | strip_allowed | grep -n -i -F -f <(echo "$patterns")); then
