@@ -2,11 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Message } from '../src/domain.ts';
 import { decide } from '../src/pipeline.ts';
-import { parseRules } from '../src/rules.ts';
+import { parseRules, selectLanguages } from '../src/rules.ts';
 import { authenticated, message, unauthenticated } from './fixtures.ts';
 
 const defaults = parseRules(readFileSync('rules/community/defaults.yaml', 'utf8'), 'community:defaults');
-const context = { personalRules: [], communityRules: defaults, protectedBrands: [] };
+const contextFor = (languages: string[]) => ({
+  personalRules: [],
+  communityRules: selectLanguages(defaults, languages),
+  protectedBrands: [],
+});
+const context = contextFor(['en', 'de']);
 const folderOf = (msg: Message, auth = authenticated(msg.from.split('@')[1]!)) => decide(msg, auth, context).folder;
 
 const unsubscribe = { 'list-unsubscribe': ['<https://example.com/u>'] };
@@ -17,6 +22,21 @@ describe('default rule pack', () => {
     expect(folderOf(message({ from: 'billing@saas.io', subject: 'Invoice #123 for December' }))).toBe('papertrail');
     expect(folderOf(message({ from: 'shop@example.ch', subject: 'Ihre Rechnung' }))).toBe('papertrail');
     expect(folderOf(message({ from: 'shop@example.ch', subject: 'Bestellbestätigung 4711' }))).toBe('papertrail');
+  });
+
+  test.for<[string, string, string]>([
+    ['en', 'Your invoice for December', 'Ihre Rechnung'],
+    ['de', 'Ihre Rechnung', 'Votre facture'],
+    ['de', 'Zahlungsbestätigung', 'Votre facture'],
+    ['fr', 'Votre facture n° 42', 'Ihre Rechnung'],
+    ['fr', 'Confirmation de commande', 'La tua fattura'],
+    ['it', 'La tua fattura', 'Votre facture'],
+    ['it', "Conferma d'ordine 99", 'Ihre Rechnung'],
+  ])('receipt subjects in %s: "%s" matches, "%s" does not', ([language, hit, miss]) => {
+    const ctx = contextFor([language]);
+    const auth = authenticated('shop.com');
+    expect(decide(message({ from: 'shop@shop.com', subject: hit }), auth, ctx).folder).toBe('papertrail');
+    expect(decide(message({ from: 'shop@shop.com', subject: miss }), auth, ctx).folder).toBe('inbox');
   });
 
   test('Auto-Submitted mail is a notification, Auto-Submitted: no is not', () => {

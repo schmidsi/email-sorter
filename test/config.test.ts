@@ -23,6 +23,7 @@ describe('parseConfig', () => {
       dryRun: true,
       pollIntervalSeconds: 300,
       protectedBrands: [],
+      languages: ['en'],
       accounts: [
         {
           name: 'fastmail',
@@ -48,6 +49,7 @@ describe('parseConfig', () => {
 dry_run: false
 poll_interval_seconds: 60
 protected_brands: [Apple.com, paypal.com]
+languages: [EN, de]
 ${minimal.replace('    username:', '    port: 1993\n    username:')}      archive: Archive
       unsubscribe: Unsubscribe
 `;
@@ -55,6 +57,7 @@ ${minimal.replace('    username:', '    port: 1993\n    username:')}      archiv
     expect(config.dryRun).toBe(false);
     expect(config.pollIntervalSeconds).toBe(60);
     expect(config.protectedBrands).toEqual(['apple.com', 'paypal.com']);
+    expect(config.languages).toEqual(['en', 'de']);
     expect(config.accounts[0]?.port).toBe(1993);
     expect(config.accounts[0]?.folders.archive).toBe('Archive');
     expect(config.accounts[0]?.folders.unsubscribe).toBe('Unsubscribe');
@@ -85,6 +88,8 @@ ${minimal.replace('    username:', '    port: 1993\n    username:')}      archiv
     ['unknown top-level key', `smtp_host: smtp.example.com\n${minimal}`],
     ['non-positive poll interval', `poll_interval_seconds: 0\n${minimal}`],
     ['dry_run as a string', `dry_run: "no"\n${minimal}`],
+    ['language name instead of code', `languages: [german]\n${minimal}`],
+    ['empty language list', `languages: []\n${minimal}`],
   ])('rejects %s', ([, text]) => {
     expect(() => parseConfig(text, env)).toThrow(ConfigError);
   });

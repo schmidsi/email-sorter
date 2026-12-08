@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { findMatchingRule, parseRules, RuleParseError } from '../src/rules.ts';
+import { findMatchingRule, parseRules, RuleParseError, selectLanguages } from '../src/rules.ts';
 import { authenticated, message, unauthenticated } from './fixtures.ts';
 
 describe('parseRules', () => {
@@ -190,5 +190,38 @@ describe('pattern conditions', () => {
     ['invalid header regex', '- id: r\n  match: { headers: { x: "(" } }\n  action: inbox'],
   ])('rejects %s', ([, text]) => {
     expect(() => parseRules(text, 'personal')).toThrow(RuleParseError);
+  });
+});
+
+describe('languages', () => {
+  const rules = parseRules(
+    `
+- id: any
+  match: { subject_regex: "receipt" }
+  action: papertrail
+- id: de
+  language: DE
+  match: { subject_regex: "rechnung" }
+  action: papertrail
+- id: fr
+  language: fr
+  match: { subject_regex: "facture" }
+  action: papertrail
+`,
+    'community:defaults',
+  );
+
+  test('parses an optional language code', () => {
+    expect(rules.map((rule) => rule.language)).toEqual([undefined, 'de', 'fr']);
+  });
+
+  test('selectLanguages keeps untagged rules and the chosen languages', () => {
+    expect(selectLanguages(rules, ['en', 'de']).map((rule) => rule.id)).toEqual(['any', 'de']);
+  });
+
+  test('rejects a language that is not a two-letter code', () => {
+    expect(() => parseRules('- id: r\n  language: german\n  match: { from: a@b.c }\n  action: inbox', 'x')).toThrow(
+      RuleParseError,
+    );
   });
 });
