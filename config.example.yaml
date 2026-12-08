@@ -19,6 +19,9 @@ accounts:
     port: 993                 # TLS only
     username: you@example.com
     password_env: FASTMAIL_IMAP_PASSWORD
+    # Server name in your provider's Authentication-Results headers. Only those headers are trusted.
+    # Known defaults: imap.fastmail.com → messagingengine.com, imap.gmail.com → mx.google.com.
+    # authserv_id: messagingengine.com
     folders:                  # label → IMAP folder name; every label below is required
       inbox: INBOX
       newsletter: Newsletter

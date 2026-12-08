@@ -15,6 +15,8 @@ export interface AccountConfig {
   readonly port: number;
   readonly username: string;
   readonly password: string;
+  /** Authentication-Results from this server (or its subdomains) are trusted. */
+  readonly authservId: string;
   readonly folders: FolderMap;
 }
 
@@ -30,6 +32,12 @@ export interface Config {
 export class ConfigError extends Error {
   override name = 'ConfigError';
 }
+
+/** authserv-id used in Authentication-Results by well-known providers, by IMAP host. */
+const KNOWN_AUTHSERV_IDS: Readonly<Record<string, string>> = {
+  'imap.fastmail.com': 'messagingengine.com',
+  'imap.gmail.com': 'mx.google.com',
+};
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -72,7 +80,7 @@ export function parseConfig(text: string, env: Env): Config {
 
 function parseAccount(value: unknown, where: string, env: Env): AccountConfig {
   const raw = record(value, where);
-  onlyKeys(raw, ['name', 'host', 'port', 'username', 'password_env', 'folders'], where);
+  onlyKeys(raw, ['name', 'host', 'port', 'username', 'password_env', 'authserv_id', 'folders'], where);
 
   const name = string(raw.name, `${where}.name`);
   const host = string(raw.host, `${where}.host`);
@@ -86,7 +94,20 @@ function parseAccount(value: unknown, where: string, env: Env): AccountConfig {
     throw new ConfigError(`${where}: environment variable ${passwordEnv} is not set`);
   }
 
-  return { name, host, port, username, password, folders: parseFolders(raw.folders, `${where}.folders`) };
+  const authservId = raw.authserv_id === undefined ? KNOWN_AUTHSERV_IDS[host.toLowerCase()] : string(raw.authserv_id, `${where}.authserv_id`);
+  if (authservId === undefined) {
+    throw new ConfigError(`${where}.authserv_id is required for ${host} (the server name in its Authentication-Results headers)`);
+  }
+
+  return {
+    name,
+    host,
+    port,
+    username,
+    password,
+    authservId: authservId.toLowerCase(),
+    folders: parseFolders(raw.folders, `${where}.folders`),
+  };
 }
 
 function parseFolders(value: unknown, where: string): FolderMap {
