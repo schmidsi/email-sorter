@@ -41,11 +41,19 @@
   action: notifications
 
 # Notifications: typical sender addresses of automated mail. Checked before the newsletter rules
-# because GitHub, Slack, Jira etc. also send List-Unsubscribe.
+# because GitHub, Slack, Jira etc. also send List-Unsubscribe. The word must stand alone in the
+# local part (google-noreply@, noreply-accounts@, do_not_reply@), not inside another word.
 - id: default-notification-sender
   match:
-    from_regex: "^(no-?reply|do-?not-?reply|notifications?|notify|alerts?)(\\+[^@]*)?@"
+    from_regex: "(^|[-._+])(no[-_]?reply|do[-_]?not[-_]?reply|notifications?|notify|alerts?)([-._+][^@]*)?@"
   action: notifications
+
+# Newsletters: news@, newsletter@, xyz-newsletter@. After the notification senders, so
+# noreply-news@ stays a notification.
+- id: default-newsletter-sender
+  match:
+    from_regex: "(^|[-._+])(news|newsletters?)([-._+][^@]*)?@"
+  action: newsletter
 
 # Newsletters: List-Unsubscribe together with a bulk-mail marker.
 - id: default-bulk-precedence
