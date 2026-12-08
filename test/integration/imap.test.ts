@@ -57,6 +57,7 @@ beforeAll(async () => {
     port,
     username: USER,
     password: PASSWORD,
+    authservId: 'localhost',
     folders: {
       inbox: 'INBOX',
       newsletter: 'Newsletter',
