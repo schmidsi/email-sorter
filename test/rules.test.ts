@@ -132,3 +132,63 @@ describe('findMatchingRule', () => {
     expect(findMatchingRule(rules, message({ from: 'friend@home.net' }), authenticated('home.net'))).toBeUndefined();
   });
 });
+
+describe('pattern conditions', () => {
+  const rules = parseRules(
+    `
+- id: receipts
+  match: { subject_regex: "\\\\breceipt\\\\b" }
+  action: papertrail
+- id: noreply
+  match: { from_regex: "^no-?reply@" }
+  action: notifications
+- id: bulk
+  match:
+    headers:
+      List-Unsubscribe: "."
+      precedence: "^(bulk|list)$"
+  action: newsletter
+- id: shop
+  match: { from_domain: shop.com }
+  action: ignore
+`,
+    'community:defaults',
+  );
+  const auth = authenticated('example.com');
+
+  test('parses from_regex and headers (header names lowercased)', () => {
+    expect(rules[1]?.match).toEqual({ from_regex: '^no-?reply@' });
+    expect(rules[2]?.match).toEqual({ headers: { 'list-unsubscribe': '.', precedence: '^(bulk|list)$' } });
+  });
+
+  test('from_regex matches the whole address, ignoring case', () => {
+    expect(findMatchingRule(rules, message({ from: 'NoReply@example.com' }), auth)?.id).toBe('noreply');
+    expect(findMatchingRule(rules, message({ from: 'jane.noreply@example.com' }), auth)).toBeUndefined();
+  });
+
+  test('every listed header must be present and match', () => {
+    const both = { 'list-unsubscribe': ['<https://x>'], precedence: ['Bulk'] };
+    expect(findMatchingRule(rules, message({ headers: both }), auth)?.id).toBe('bulk');
+    const onlyOne = { 'list-unsubscribe': ['<https://x>'] };
+    expect(findMatchingRule(rules, message({ headers: onlyOne }), auth)).toBeUndefined();
+  });
+
+  test('pattern conditions do not rank: the earlier rule wins', () => {
+    const msg = message({ from: 'noreply@example.com', subject: 'Your receipt' });
+    expect(findMatchingRule(rules, msg, auth)?.id).toBe('receipts');
+  });
+
+  test('identity conditions still beat pattern rules', () => {
+    const msg = message({ from: 'noreply@shop.com', subject: 'Your receipt' });
+    expect(findMatchingRule(rules, msg, authenticated('shop.com'))?.id).toBe('shop');
+  });
+
+  test.for<[string, string]>([
+    ['invalid from_regex', '- id: r\n  match: { from_regex: "[" }\n  action: inbox'],
+    ['headers not a mapping', '- id: r\n  match: { headers: [a] }\n  action: inbox'],
+    ['empty headers', '- id: r\n  match: { headers: {} }\n  action: inbox'],
+    ['invalid header regex', '- id: r\n  match: { headers: { x: "(" } }\n  action: inbox'],
+  ])('rejects %s', ([, text]) => {
+    expect(() => parseRules(text, 'personal')).toThrow(RuleParseError);
+  });
+});
