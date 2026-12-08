@@ -12,7 +12,7 @@ export type ChainResult = { ok: true; lastHash: string } | { ok: false; line: nu
 export function chainEntry(prevHash: string, fields: Readonly<Record<string, unknown>>): string {
   if ('hash' in fields || 'prev_hash' in fields) throw new Error('audit fields must not use hash or prev_hash');
   const body = JSON.stringify({ ...fields, prev_hash: prevHash });
-  return `${body.slice(0, -1)},"hash":"${sha256(body)}"}`;
+  return JSON.stringify({ ...fields, prev_hash: prevHash, hash: sha256(body) });
 }
 
 /** Check every line's hash and link. Line numbers in errors are 1-based. */
