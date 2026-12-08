@@ -35,7 +35,9 @@ done
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   [[ $local_sha == "$zero" ]] && continue  # branch deletion
-  if [[ $remote_sha == "$zero" ]]; then range="$local_sha --not --remotes"
+  # New branch, or remote tip unknown locally (not fetched): check everything not on a remote.
+  if [[ $remote_sha == "$zero" ]] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range="$local_sha --not --remotes"
   else range="$remote_sha..$local_sha"; fi
   commits=$(git rev-list $range)
   [[ -z $commits ]] && continue
