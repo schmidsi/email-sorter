@@ -10,7 +10,8 @@ export interface PipelineContext {
 
 /**
  * Decide where a message goes. Pure: same input, same decision.
- * Order: forged brand → foreign address in display name → personal rules → community rules → header heuristics → Inbox.
+ * Order: forged brand → authenticated personal rules → display-name checks → remaining personal rules →
+ * community rules → header heuristics → Inbox.
  */
 export function decide(message: Message, auth: AuthVerdict, context: PipelineContext): Decision {
   const domain = senderDomain(message);
@@ -20,19 +21,38 @@ export function decide(message: Message, auth: AuthVerdict, context: PipelineCon
     return { folder: 'spam', reason: { kind: 'forged-brand', brand } };
   }
 
-  const foreignAddress = addressesIn(message.fromName).find((address) => address !== message.from);
-  if (foreignAddress !== undefined) {
-    return { folder: 'spam', reason: { kind: 'display-name-address', address: foreignAddress } };
-  }
+  // An authenticated personal rule is the user's explicit word on this sender, e.g. a contact form
+  // that puts the visitor's address in the display name.
+  const personal = findMatchingRule(context.personalRules, message, auth);
+  if (personal?.requireAuth) return ruleDecision(personal);
 
-  for (const rules of [context.personalRules, context.communityRules]) {
-    const rule = findMatchingRule(rules, message, auth);
-    if (rule !== undefined) {
-      return { folder: rule.action, reason: { kind: 'rule', ruleId: rule.id, source: rule.source } };
-    }
-  }
+  const suspicious = displayNameCheck(message, domain, context.protectedBrands);
+  if (suspicious !== undefined) return suspicious;
+
+  const rule = personal ?? findMatchingRule(context.communityRules, message, auth);
+  if (rule !== undefined) return ruleDecision(rule);
 
   return headerHeuristic(message) ?? { folder: 'inbox', reason: { kind: 'default' } };
+}
+
+function ruleDecision(rule: Rule): Decision {
+  return { folder: rule.action, reason: { kind: 'rule', ruleId: rule.id, source: rule.source } };
+}
+
+/** Spam if the display name shows another address, or a protected brand the sender isn't. */
+function displayNameCheck(message: Message, domain: string, brands: readonly string[]): Decision | undefined {
+  const address = addressesIn(message.fromName).find((a) => a !== message.from);
+  if (address !== undefined) return { folder: 'spam', reason: { kind: 'display-name-address', address } };
+
+  const words = message.fromName.toLowerCase().split(/[^a-z0-9]+/);
+  const brand = brands.find((b) => words.includes(brandName(b)) && !isSameOrSubdomain(domain, b));
+  if (brand !== undefined) return { folder: 'spam', reason: { kind: 'display-name-brand', brand } };
+  return undefined;
+}
+
+/** "apple.com" → "apple". */
+function brandName(domain: string): string {
+  return domain.split('.')[0] ?? domain;
 }
 
 /** Email addresses appearing anywhere in a text, lowercased. */
