@@ -17,7 +17,7 @@ export interface ConnectOptions {
 }
 
 /**
- * The only IMAP adapter. It can list folders, create missing configured folders, fetch messages
+ * The only IMAP adapter. It can list folders, create missing configured folders, read UIDNEXT, fetch messages
  * without marking them read, watch the inbox, and MOVE between configured folders. Nothing else:
  * no delete, rename, append, expunge or flag changes. The underlying client is private, so the rest of the code can't reach it.
  */
@@ -65,6 +65,13 @@ export class ImapMailbox {
     } finally {
       lock.release();
     }
+  }
+
+  /** The UID the next message in this folder will get. */
+  async uidNext(label: FolderLabel): Promise<number> {
+    const status = await this.#client.status(this.#path(label), { uidNext: true });
+    if (!status || status.uidNext === undefined) throw new Error(`${label}: server did not report UIDNEXT`);
+    return status.uidNext;
   }
 
   /** Moves one message. The target must be a sorting folder; Archive, Unsubscribe or any other path is refused. */
