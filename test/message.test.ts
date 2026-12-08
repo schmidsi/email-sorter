@@ -43,6 +43,18 @@ describe('parseMessage', () => {
     expect(message.headers['list-unsubscribe']).toEqual(['<https://example.com/u>']);
   });
 
+  test('keeps all headers in their original order', async () => {
+    const message = await parseMessage(
+      raw('Received: from a by b', 'Authentication-Results: mx1.example.net;', '  dkim=pass', 'Received: from c by d', 'From: a@example.com'),
+    );
+    expect(message.headerLines).toEqual([
+      { name: 'received', value: 'from a by b' },
+      { name: 'authentication-results', value: 'mx1.example.net; dkim=pass' },
+      { name: 'received', value: 'from c by d' },
+      { name: 'from', value: 'a@example.com' },
+    ]);
+  });
+
   test('a display name that is itself an address is kept as the display name', async () => {
     const message = await parseMessage(raw('From: "support@apple.com" <x@random.example>'));
     expect(message).toMatchObject({ from: 'x@random.example', fromName: 'support@apple.com' });

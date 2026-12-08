@@ -49,6 +49,57 @@ describe('verdictFromHeaders', () => {
     expect(verdictFromHeaders(msg, TRUSTED).dmarc).toBe('fail');
   });
 
+  describe('ARC-Authentication-Results', () => {
+    const lines = (...pairs: [string, string][]) =>
+      message({ from: 'noreply@github.com', headerLines: pairs.map(([name, value]) => ({ name, value })) });
+    const githubPass =
+      'ams-mx-02.messagingengine.com; dkim=pass header.d=github.com; dmarc=pass header.from=github.com; spf=pass';
+
+    test('a complete ARC header above the split A-R headers is used (Fastmail layout)', () => {
+      const msg = lines(
+        ['received', 'from ams-mx-02.messagingengine.com by ams-compute-01.internal'],
+        ['arc-authentication-results', `i=1; ${githubPass}`],
+        ['authentication-results', 'ams-mx-02.messagingengine.com; x-csa=none; x-me-sender=none'],
+        ['authentication-results', 'ams-mx-02.messagingengine.com; bimi=none'],
+        ['authentication-results', 'ams-mx-02.messagingengine.com; dkim=pass header.d=github.com; dmarc=pass header.from=github.com'],
+        ['received', 'from out-37.smtp.github.com by ams-mx-02.messagingengine.com'],
+        ['dkim-signature', 'v=1; d=github.com'],
+      );
+      expect(verdictFromHeaders(msg, TRUSTED)).toEqual({ dkim: 'pass', spf: 'pass', dmarc: 'pass', alignedDomain: 'github.com' });
+    });
+
+    test('the topmost trusted ARC header wins over older ARC sets (forwarded mail)', () => {
+      const msg = lines(
+        ['arc-authentication-results', 'i=2; mx1.messagingengine.com; dmarc=fail header.from=github.com'],
+        ['authentication-results', 'mx1.messagingengine.com; dmarc=fail header.from=github.com'],
+        ['arc-authentication-results', `i=1; ${githubPass.replace('ams-mx-02', 'mx9')}`],
+      );
+      expect(verdictFromHeaders(msg, TRUSTED).dmarc).toBe('fail');
+    });
+
+    test('an ARC header below the trusted A-R header is ignored (the sender may have added it)', () => {
+      const msg = lines(
+        ['authentication-results', 'mx1.messagingengine.com; dkim=fail; spf=fail; dmarc=fail header.from=github.com'],
+        ['received', 'from attacker.example by mx1.messagingengine.com'],
+        ['arc-authentication-results', `i=1; ${githubPass}`],
+      );
+      expect(verdictFromHeaders(msg, TRUSTED)).toEqual({ dkim: 'fail', spf: 'fail', dmarc: 'fail', alignedDomain: null });
+    });
+
+    test('an ARC header without a trusted A-R header is not used', () => {
+      const msg = lines(['arc-authentication-results', `i=1; ${githubPass}`]);
+      expect(verdictFromHeaders(msg, TRUSTED).alignedDomain).toBeNull();
+    });
+
+    test('an ARC header from another server is not used', () => {
+      const msg = lines(
+        ['arc-authentication-results', 'i=1; mx.attacker.example; dmarc=pass header.from=github.com'],
+        ['authentication-results', 'mx1.messagingengine.com; dmarc=fail header.from=github.com'],
+      );
+      expect(verdictFromHeaders(msg, TRUSTED).dmarc).toBe('fail');
+    });
+  });
+
   test('DMARC pass for a different header.from domain does not authenticate the sender', () => {
     const msg = withResults('a@apple.com', 'mx1.messagingengine.com; dmarc=pass header.from=evil.example');
     expect(verdictFromHeaders(msg, TRUSTED).alignedDomain).toBeNull();
