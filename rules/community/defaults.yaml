@@ -84,6 +84,14 @@
       feedback-id: "."
   action: newsletter
 
+# Newsletters: one-click unsubscribe (RFC 8058), which mailbox providers require of bulk senders.
+- id: default-one-click-unsubscribe
+  match:
+    headers:
+      list-unsubscribe: "."
+      list-unsubscribe-post: "."
+  action: newsletter
+
 # Newsletters: known platforms.
 - id: default-substack
   match:
