@@ -39,6 +39,14 @@ describe('default rule pack', () => {
     expect(decide(message({ from: 'shop@shop.com', subject: miss }), auth, ctx).folder).toBe('inbox');
   });
 
+  test('"statement" alone is not a receipt, an account or bank statement is', () => {
+    expect(folderOf(message({ from: 'connect@shop.com', subject: 'Every collection needs a statement piece' }))).toBe('inbox');
+    expect(folderOf(message({ from: 'press@corp.com', subject: 'Statement on the outage' }))).toBe('inbox');
+    for (const subject of ['Your account statement is ready', 'Bank statement for November', 'Your statement is available', 'Credit card statement']) {
+      expect(folderOf(message({ from: 'service@bank.com', subject })), subject).toBe('papertrail');
+    }
+  });
+
   test('Auto-Submitted mail is a notification, Auto-Submitted: no is not', () => {
     expect(folderOf(message({ headers: { 'auto-submitted': ['auto-generated'] } }))).toBe('notifications');
     expect(folderOf(message({ headers: { 'auto-submitted': ['no'] } }))).toBe('inbox');
