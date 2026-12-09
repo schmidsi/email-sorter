@@ -2,13 +2,13 @@ import { verdictFromHeaders } from './auth.ts';
 import type { AuditLog } from './audit.ts';
 import type { AccountConfig } from './config.ts';
 import type { AuthVerdict, Decision } from './domain.ts';
-import { execute } from './executor.ts';
+import { execute, type ExecutorDeps } from './executor.ts';
 import type { ImapMailbox, RawMessage } from './imap.ts';
 import { parseMessage } from './message.ts';
 import { messageKey } from './move-tracker.ts';
 import { decide, type PipelineContext } from './pipeline.ts';
 
-/** What a dry run may use: reading only. */
+/** What classifying needs: reading only. */
 export type InboxSource = Pick<ImapMailbox, 'uidNext' | 'fetchSince'>;
 
 export interface Classified {
@@ -20,13 +20,17 @@ export interface Classified {
   readonly decision: Decision;
 }
 
-/** Classify the newest `last` inbox messages and audit each decision. Moves nothing: the executor gets no mailbox. */
+/**
+ * Classify the newest `last` inbox messages and audit each decision. Without `live` this is a dry run:
+ * the executor gets no mailbox, so nothing moves. With `live`, mail is moved to its folder.
+ */
 export async function sortInbox(
   source: InboxSource,
   account: AccountConfig,
   context: PipelineContext,
   audit: AuditLog,
   last: number,
+  live?: ExecutorDeps['live'],
 ): Promise<Classified[]> {
   const results: Classified[] = [];
   for (const raw of await newest(source, last)) {
@@ -34,7 +38,7 @@ export async function sortInbox(
     const auth = verdictFromHeaders(message, account.authservId);
     const decision = decide(message, auth, context);
     const { messageId, from, subject } = message;
-    await execute({ account: account.name, audit }, { uid: raw.uid, messageKey: messageKey(message, raw.source), messageId, from, decision });
+    await execute({ account: account.name, audit, ...(live && { live }) }, { uid: raw.uid, messageKey: messageKey(message, raw.source), messageId, from, decision });
     results.push({ uid: raw.uid, messageId, from, subject, auth, decision });
   }
   return results;
