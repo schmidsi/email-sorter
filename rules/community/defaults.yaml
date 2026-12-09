@@ -12,7 +12,7 @@
 - id: default-receipt-subject-en
   language: en
   match:
-    subject_regex: "\\b(receipt|invoice|order confirmation|order #?\\d+ (confirmed|shipped)|your order|payment (received|confirmation)|statement)\\b"
+    subject_regex: "\\b(receipt|invoice|order confirmation|order #?\\d+ (confirmed|shipped)|your order|payment (received|confirmation)|(account|bank|card|billing|monthly|your) statement)\\b"
   action: papertrail
 
 - id: default-receipt-subject-de
