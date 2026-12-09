@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
-import { dryRunInbox } from '../dry-run.ts';
+import { sortInbox } from '../sort.ts';
 import { ImapMailbox } from '../imap.ts';
 import { parseRules, selectLanguages, type Rule } from '../rules.ts';
 
@@ -52,7 +52,7 @@ for (const account of accounts) {
   }
   try {
     await mailbox.checkFolders().catch((error: Error) => console.warn(`warning: ${error.message} (dry run: not created)`));
-    const results = await dryRunInbox(mailbox, account, context, audit, last);
+    const results = await sortInbox(mailbox, account, context, audit, last);
 
     console.log(`\n${account.name}: newest ${results.length} inbox messages`);
     const counts = new Map<string, number>();

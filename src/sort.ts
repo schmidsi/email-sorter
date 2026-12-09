@@ -21,7 +21,7 @@ export interface Classified {
 }
 
 /** Classify the newest `last` inbox messages and audit each decision. Moves nothing: the executor gets no mailbox. */
-export async function dryRunInbox(
+export async function sortInbox(
   source: InboxSource,
   account: AccountConfig,
   context: PipelineContext,

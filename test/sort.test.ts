@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { AuditLog } from '../src/audit.ts';
 import type { AccountConfig } from '../src/config.ts';
-import { dryRunInbox, type InboxSource } from '../src/dry-run.ts';
+import { sortInbox, type InboxSource } from '../src/sort.ts';
 import type { RawMessage } from '../src/imap.ts';
 import type { PipelineContext } from '../src/pipeline.ts';
 import { parseRules } from '../src/rules.ts';
@@ -68,9 +68,9 @@ function audit(): { log: AuditLog; lines: () => Record<string, unknown>[] } {
   return { log, lines: () => readFileSync(path, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) };
 }
 
-describe('dryRunInbox', () => {
+describe('sortInbox', () => {
   test('classifies only the newest messages, oldest first', async () => {
-    const results = await dryRunInbox(inbox(messages), account, context, audit().log, 2);
+    const results = await sortInbox(inbox(messages), account, context, audit().log, 2);
     expect(results.map((r) => [r.uid, r.decision.folder])).toEqual([
       [3, 'newsletter'],
       [4, 'inbox'],
@@ -80,7 +80,7 @@ describe('dryRunInbox', () => {
 
   test('writes one dry-run decision per message to the audit log', async () => {
     const { log, lines } = audit();
-    await dryRunInbox(inbox(messages), account, context, log, 1);
+    await sortInbox(inbox(messages), account, context, log, 1);
     expect(lines()).toEqual([
       expect.objectContaining({
         event: 'decision',
@@ -96,6 +96,6 @@ describe('dryRunInbox', () => {
   });
 
   test('handles an empty inbox', async () => {
-    expect(await dryRunInbox(inbox([]), account, context, audit().log, 10)).toEqual([]);
+    expect(await sortInbox(inbox([]), account, context, audit().log, 10)).toEqual([]);
   });
 });
