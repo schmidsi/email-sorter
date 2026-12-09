@@ -134,5 +134,16 @@ async function openClient(
   // Without a listener, a dropped connection would crash the process. Reconnecting comes with the watcher.
   client.on('error', (error: Error) => console.error(`imap ${account.name}: ${error.message}`));
   await client.connect();
+  try {
+    requireMove(client.capabilities, account.name);
+  } catch (error) {
+    await client.logout();
+    throw error;
+  }
   return client;
+}
+
+/** Throws unless the server has MOVE (RFC 6851). Without it imapflow would copy, flag \Deleted and expunge. */
+export function requireMove(capabilities: ReadonlyMap<string, unknown>, account: string): void {
+  if (!capabilities.has('MOVE')) throw new Error(`${account}: the IMAP server does not support the MOVE extension`);
 }
