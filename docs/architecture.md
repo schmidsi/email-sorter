@@ -33,7 +33,7 @@
 |---|---|---|
 | **ImapMailbox** | The only IMAP adapter. Exposes `checkFolders`, `createFolders` (missing configured folders only), `fetchSince` (BODY.PEEK, no `\Seen`), `move(uid, from, to)` and `watchInbox` (IDLE on its own connection). **No** `delete`, `rename`, `append`, `expunge` or flag changes. `move` rejects anything but sorting folders. A capability test pins this surface. | no |
 | **Watcher** | Per account: IDLE on INBOX for new mail. Polls managed folders every N minutes to detect user moves: with CONDSTORE/MODSEQ (cheap "what changed" queries) where the server supports it, otherwise by comparing each folder's UID list with the last poll. Both paths are required. IMAP IDLE watches one folder per connection, hence polling. | no |
-| **MoveTracker** | SQLite: `(account, message_key) → folder, placed_by (system/user), placed_at`. `message_key` = Gmail `X-GM-MSGID` or `Message-ID` (+ hash fallback). We record *our* moves before doing them, so any other folder change is a user move. | no |
+| **MoveTracker** | SQLite: `(account, message_key) → folder, placed_by (system/user), placed_at`. `message_key` = `Message-ID`, or a hash of the raw message if it has none (Gmail `X-GM-MSGID` later, if needed). We record *our* moves before doing them, so any other folder change is a user move. | no |
 | **AuthVerifier** | Produces `AuthVerdict {dkim, spf, dmarc, aligned_domain, signed_headers}`. Uses the receiving server's topmost `Authentication-Results`, or its `ARC-Authentication-Results` when that sits above it (complete, while Fastmail splits A-R over several headers); headers lower down may be the sender's own plus our own DKIM verification where we need to know *which headers* were signed (one-click unsubscribe). | yes* |
 | **Pipeline** | `(Message, AuthVerdict, Rules) → Decision`. Order: forged brand (unauthenticated mail from a protected domain) → authenticated personal rules → display-name checks (a protected brand's address or name in the display name → Spam; any other address → Spam only if the sender is unauthenticated, since platforms send as "Studio info@studio.ch via Eversports") → remaining personal rules → community rules, including the built-in `rules/community/defaults.yaml` → LLM → default Inbox. Every decision carries a `reason`. | yes |
 | **Classifier** | Interface `classify(ClassifierInput) → {label, reason}` so models are swappable (Anthropic, local model, decision model, ...). First implementation: Anthropic API, `claude-haiku-5-5`, model id from config. Input: selected headers + truncated plain-text body, marked as untrusted data. Output: structured output constrained to the label enum. No tools, no follow-up turns. | no |
@@ -90,7 +90,7 @@ case-insensitive.
 ## Stack
 
 TypeScript on Node (LTS), `imapflow`, `mailparser`, `mailauth`, `@anthropic-ai/sdk`,
-`better-sqlite3`, `yaml`, `isomorphic-git`, vitest. IMAP integration tests use GreenMail in Docker.
+`node:sqlite` (built into Node, no native dependency), `yaml`, `isomorphic-git`, vitest. IMAP integration tests use GreenMail in Docker.
 
 ## Decisions (2026-12-03)
 
