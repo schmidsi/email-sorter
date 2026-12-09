@@ -126,6 +126,12 @@ describe('default rule pack', () => {
     expect(folderOf(message({ from: 'news@brand.com', headers: feedback }))).toBe('newsletter');
   });
 
+  test('one-click unsubscribe (RFC 8058) is a newsletter without any other bulk marker', () => {
+    const oneClick = { ...unsubscribe, 'list-unsubscribe-post': ['List-Unsubscribe=One-Click'] };
+    expect(folderOf(message({ from: 'hello@shop.com', headers: oneClick }))).toBe('newsletter');
+    expect(folderOf(message({ from: 'hello@shop.com', subject: 'Confirm your email address', headers: oneClick }))).toBe('inbox');
+  });
+
   test('known newsletter platforms are newsletters', () => {
     expect(folderOf(message({ from: 'writer@substack.com' }))).toBe('newsletter');
     const mailchimp = { 'list-id': ['Brand <abc123.list-id.mcsv.net>'] };
