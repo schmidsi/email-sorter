@@ -47,6 +47,24 @@ describe('default rule pack', () => {
     }
   });
 
+  test('verification and password mail stays in the inbox, even from no-reply senders', () => {
+    for (const [from, subject] of [
+      ['noreply@github.com', '[GitHub] Please verify your email address.'],
+      ['noreply@emailverification.info', 'Final Request for email address validation'],
+      ['support@registrar.com', 'Action Required: Verify your contact email address'],
+      ['no-reply@app.io', 'Confirm your email address'],
+      ['no-reply@app.io', 'Email confirmation Code'],
+      ['no-reply@app.io', 'Your verification code is 123456'],
+      ['no-reply@app.io', 'Reset your password'],
+      ['no-reply@app.ch', 'Bitte bestätigen Sie Ihre E-Mail-Adresse'],
+      ['no-reply@app.ch', 'Ihr Bestätigungscode'],
+      ['no-reply@app.ch', 'Passwort zurücksetzen'],
+    ] as const) {
+      expect(folderOf(message({ from, subject, headers: unsubscribe })), subject).toBe('inbox');
+    }
+    expect(folderOf(message({ from: 'no-reply@app.io', subject: 'Your order is confirmed' }))).toBe('notifications');
+  });
+
   test('Auto-Submitted mail is a notification, Auto-Submitted: no is not', () => {
     expect(folderOf(message({ headers: { 'auto-submitted': ['auto-generated'] } }))).toBe('notifications');
     expect(folderOf(message({ headers: { 'auto-submitted': ['no'] } }))).toBe('inbox');
