@@ -6,6 +6,7 @@ import { AuditLog } from '../src/audit.ts';
 import type { AccountConfig } from '../src/config.ts';
 import { sortInbox, type InboxSource } from '../src/sort.ts';
 import type { RawMessage } from '../src/imap.ts';
+import { MoveTracker } from '../src/move-tracker.ts';
 import type { PipelineContext } from '../src/pipeline.ts';
 import { parseRules } from '../src/rules.ts';
 
@@ -93,6 +94,23 @@ describe('sortInbox', () => {
         reason: { kind: 'default' },
       }),
     ]);
+  });
+
+  test('with a mailbox and a tracker it moves what does not belong in the inbox', async () => {
+    const { log, lines } = audit();
+    const moves: unknown[] = [];
+    const tracker = MoveTracker.open(':memory:');
+    const mailbox = { move: async (...args: unknown[]) => void moves.push(args) };
+    await sortInbox(inbox(messages), account, context, log, 2, { mailbox, tracker });
+
+    expect(moves).toEqual([[3, 'inbox', 'newsletter']]);
+    expect(lines().map((l) => [l.event, l.uid, l.dry_run])).toEqual([
+      ['decision', 3, false],
+      ['moved', 3, undefined],
+      ['decision', 4, false],
+    ]);
+    expect(tracker.get('test', '<m3@example.org>')?.folder).toBe('newsletter');
+    expect(tracker.get('test', '<m4@example.org>')?.folder).toBe('inbox');
   });
 
   test('handles an empty inbox', async () => {
