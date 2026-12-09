@@ -62,7 +62,7 @@ describe('default rule pack', () => {
     ] as const) {
       expect(folderOf(message({ from, subject, headers: unsubscribe })), subject).toBe('inbox');
     }
-    expect(folderOf(message({ from: 'no-reply@app.io', subject: 'Your order is confirmed' }))).toBe('notifications');
+    expect(folderOf(message({ from: 'no-reply@app.io', subject: 'Your profile was updated' }))).toBe('notifications');
   });
 
   test('Auto-Submitted mail is a notification, Auto-Submitted: no is not', () => {
