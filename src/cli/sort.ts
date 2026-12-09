@@ -1,5 +1,7 @@
-// Usage: npm run dry-run [-- --last N] [--account NAME] [--config config.yaml]
-// Classifies the newest inbox messages of every account and prints what would happen. Moves nothing.
+// Usage: npm run dry-run   [-- --last N] [--account NAME] [--config config.yaml]
+//        npm run sort-live -- --account NAME [--last N] [--config config.yaml]
+// Classifies the newest inbox messages and prints the decisions. A dry run moves nothing and covers
+// every account. A live run moves mail to its folder and must name one account.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -7,17 +9,20 @@ import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
 import { sortInbox } from '../sort.ts';
 import { ImapMailbox } from '../imap.ts';
+import { MoveTracker } from '../move-tracker.ts';
 import { parseRules, selectLanguages, type Rule } from '../rules.ts';
 
 const { values } = parseArgs({
   options: {
     last: { type: 'string', default: '20' },
     account: { type: 'string' },
+    live: { type: 'boolean', default: false },
     config: { type: 'string', default: 'config.yaml' },
   },
 });
 const last = Number(values.last);
 if (!Number.isInteger(last) || last < 1) throw new Error('--last must be a positive integer');
+if (values.live && values.account === undefined) throw new Error('--live needs --account NAME');
 
 const config = parseConfig(readFileSync(values.config, 'utf8'), process.env);
 
@@ -37,6 +42,7 @@ const context = {
 
 mkdirSync('data', { recursive: true, mode: 0o700 });
 const audit = AuditLog.open('data/audit.jsonl');
+const tracker = values.live ? MoveTracker.open('data/state.sqlite') : undefined;
 
 const accounts = config.accounts.filter((a) => values.account === undefined || a.name === values.account);
 if (accounts.length === 0) throw new Error(`no account named "${values.account}" in ${values.config}`);
@@ -51,10 +57,14 @@ for (const account of accounts) {
     continue;
   }
   try {
-    await mailbox.checkFolders().catch((error: Error) => console.warn(`warning: ${error.message} (dry run: not created)`));
-    const results = await sortInbox(mailbox, account, context, audit, last);
+    if (tracker === undefined) {
+      await mailbox.checkFolders().catch((error: Error) => console.warn(`warning: ${error.message} (dry run: not created)`));
+    } else {
+      await mailbox.checkFolders(); // a live run needs every folder; create them with `npm run create-folders`
+    }
+    const results = await sortInbox(mailbox, account, context, audit, last, tracker && { mailbox, tracker });
 
-    console.log(`\n${account.name}: newest ${results.length} inbox messages`);
+    console.log(`\n${account.name}: newest ${results.length} inbox messages${tracker ? ' (LIVE: moved)' : ' (dry run)'}`);
     const counts = new Map<string, number>();
     for (const r of results) {
       counts.set(r.decision.folder, (counts.get(r.decision.folder) ?? 0) + 1);

@@ -18,6 +18,7 @@
     "dry-run": "scripts/with-secrets node src/cli/sort.ts",
     "dry-run:last-50": "npm run dry-run -- --last 50",
     "dry-run:last-200": "npm run dry-run -- --last 200",
+    "sort-live": "scripts/with-secrets node src/cli/sort.ts --live",
     "create-folders": "scripts/with-secrets node src/cli/create-folders.ts"
   },
   "dependencies": {
