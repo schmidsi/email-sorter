@@ -2,8 +2,10 @@ import { verdictFromHeaders } from './auth.ts';
 import type { AuditLog } from './audit.ts';
 import type { AccountConfig } from './config.ts';
 import type { AuthVerdict, Decision } from './domain.ts';
+import { execute } from './executor.ts';
 import type { ImapMailbox, RawMessage } from './imap.ts';
 import { parseMessage } from './message.ts';
+import { messageKey } from './move-tracker.ts';
 import { decide, type PipelineContext } from './pipeline.ts';
 
 /** What a dry run may use: reading only. */
@@ -18,7 +20,7 @@ export interface Classified {
   readonly decision: Decision;
 }
 
-/** Classify the newest `last` inbox messages and audit each decision. Moves nothing. */
+/** Classify the newest `last` inbox messages and audit each decision. Moves nothing: the executor gets no mailbox. */
 export async function dryRunInbox(
   source: InboxSource,
   account: AccountConfig,
@@ -31,18 +33,9 @@ export async function dryRunInbox(
     const message = await parseMessage(raw.source);
     const auth = verdictFromHeaders(message, account.authservId);
     const decision = decide(message, auth, context);
-    audit.append({
-      event: 'decision',
-      at: new Date().toISOString(),
-      dry_run: true,
-      account: account.name,
-      uid: raw.uid,
-      message_id: message.messageId,
-      from: message.from,
-      folder: decision.folder,
-      reason: decision.reason,
-    });
-    results.push({ uid: raw.uid, messageId: message.messageId, from: message.from, subject: message.subject, auth, decision });
+    const { messageId, from, subject } = message;
+    await execute({ account: account.name, audit }, { uid: raw.uid, messageKey: messageKey(message, raw.source), messageId, from, decision });
+    results.push({ uid: raw.uid, messageId, from, subject, auth, decision });
   }
   return results;
 }
