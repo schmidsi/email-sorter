@@ -19,8 +19,12 @@ export interface ChainResult {
  * One JSONL line: the fields, then `prev_hash`, then `hash` = sha256 over the line without `hash`.
  * Changing, removing or reordering any line breaks the chain from that point on.
  */
-export function chainEntry(prevHash: string, fields: Readonly<Record<string, unknown>>): string {
-  if ('hash' in fields || 'prev_hash' in fields) throw new Error('audit fields must not use hash or prev_hash');
+export function chainEntry(
+  prevHash: string,
+  fields: Readonly<Record<string, unknown>>,
+): string {
+  if ('hash' in fields || 'prev_hash' in fields)
+    throw new Error('audit fields must not use hash or prev_hash');
   const body = JSON.stringify({ ...fields, prev_hash: prevHash });
   return JSON.stringify({ ...fields, prev_hash: prevHash, hash: sha256(body) });
 }
@@ -43,7 +47,11 @@ export function verifyChain(lines: readonly string[]): ChainResult {
       breaks.push({ line: index + 1, error: 'hash does not match the entry' });
       continue;
     }
-    if (rest.prev_hash !== prev) breaks.push({ line: index + 1, error: 'prev_hash does not match the previous entry' });
+    if (rest.prev_hash !== prev)
+      breaks.push({
+        line: index + 1,
+        error: 'prev_hash does not match the previous entry',
+      });
     prev = hash;
   }
   return { lastHash: prev, breaks };
@@ -61,7 +69,12 @@ export class AuditLog {
   private lastHash: string;
   private needsNewline: boolean;
 
-  private constructor(path: string, lastHash: string, breaks: readonly ChainBreak[], needsNewline: boolean) {
+  private constructor(
+    path: string,
+    lastHash: string,
+    breaks: readonly ChainBreak[],
+    needsNewline: boolean,
+  ) {
     this.path = path;
     this.lastHash = lastHash;
     this.breaks = breaks;
@@ -74,19 +87,36 @@ export class AuditLog {
     if (lines.at(-1) === '') lines.pop();
     const { lastHash, breaks } = verifyChain(lines);
 
-    const log = new AuditLog(path, lastHash, breaks, text !== '' && !text.endsWith('\n'));
+    const log = new AuditLog(
+      path,
+      lastHash,
+      breaks,
+      text !== '' && !text.endsWith('\n'),
+    );
     const recorded = new Set(
-      lines.map(parseJson).filter((e) => e?.event === 'chain-break').map((e) => e?.broken_line),
+      lines
+        .map(parseJson)
+        .filter((e) => e?.event === 'chain-break')
+        .map((e) => e?.broken_line),
     );
     for (const { line, error } of breaks) {
-      if (!recorded.has(line)) log.append({ event: 'chain-break', at: new Date().toISOString(), broken_line: line, error });
+      if (!recorded.has(line))
+        log.append({
+          event: 'chain-break',
+          at: new Date().toISOString(),
+          broken_line: line,
+          error,
+        });
     }
     return log;
   }
 
   append(fields: Readonly<Record<string, unknown>>): void {
     const line = chainEntry(this.lastHash, fields);
-    appendFileSync(this.path, `${this.needsNewline ? '\n' : ''}${line}\n`, { flag: 'a', mode: 0o600 });
+    appendFileSync(this.path, `${this.needsNewline ? '\n' : ''}${line}\n`, {
+      flag: 'a',
+      mode: 0o600,
+    });
     this.needsNewline = false;
     this.lastHash = JSON.parse(line).hash;
   }
@@ -95,7 +125,9 @@ export class AuditLog {
 function parseJson(line: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(line);
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined;
   } catch {
     return undefined;
   }

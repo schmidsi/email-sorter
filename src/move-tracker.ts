@@ -36,15 +36,25 @@ export class MoveTracker {
     return new MoveTracker(db);
   }
 
-  record(account: string, messageKey: string, folder: keyof FolderMap, placedBy: PlacedBy, at: Date): void {
+  record(
+    account: string,
+    messageKey: string,
+    folder: keyof FolderMap,
+    placedBy: PlacedBy,
+    at: Date,
+  ): void {
     this.#db
-      .prepare('INSERT OR REPLACE INTO placements (account, message_key, folder, placed_by, placed_at) VALUES (?, ?, ?, ?, ?)')
+      .prepare(
+        'INSERT OR REPLACE INTO placements (account, message_key, folder, placed_by, placed_at) VALUES (?, ?, ?, ?, ?)',
+      )
       .run(account, messageKey, folder, placedBy, at.toISOString());
   }
 
   get(account: string, messageKey: string): Placement | undefined {
     const row = this.#db
-      .prepare('SELECT folder, placed_by, placed_at FROM placements WHERE account = ? AND message_key = ?')
+      .prepare(
+        'SELECT folder, placed_by, placed_at FROM placements WHERE account = ? AND message_key = ?',
+      )
       .get(account, messageKey);
     if (row === undefined) return undefined;
     return {
@@ -61,5 +71,7 @@ export class MoveTracker {
 
 /** Identifies a message across folders: its Message-ID, or a hash of the raw message if it has none. */
 export function messageKey(message: Message, source: Buffer): string {
-  return message.messageId !== '' ? message.messageId : `sha256:${createHash('sha256').update(source).digest('hex')}`;
+  return message.messageId !== ''
+    ? message.messageId
+    : `sha256:${createHash('sha256').update(source).digest('hex')}`;
 }

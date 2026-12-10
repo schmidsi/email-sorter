@@ -8,6 +8,12 @@ export async function createMissingFolders(
   audit: AuditLog,
 ): Promise<string[]> {
   const created = await mailbox.createFolders();
-  for (const folder of created) audit.append({ event: 'create-folder', at: new Date().toISOString(), account, folder });
+  for (const folder of created)
+    audit.append({
+      event: 'create-folder',
+      at: new Date().toISOString(),
+      account,
+      folder,
+    });
   return created;
 }

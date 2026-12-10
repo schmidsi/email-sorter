@@ -1,5 +1,11 @@
 import type { AuthVerdict, Decision, Message } from './domain.ts';
-import { findMatchingRule, isAuthenticated, isSameOrSubdomain, senderDomain, type Rule } from './rules.ts';
+import {
+  findMatchingRule,
+  isAuthenticated,
+  isSameOrSubdomain,
+  senderDomain,
+  type Rule,
+} from './rules.ts';
 
 export interface PipelineContext {
   readonly personalRules: readonly Rule[];
@@ -13,10 +19,16 @@ export interface PipelineContext {
  * Order: forged brand → authenticated personal rules → display-name checks → remaining personal rules →
  * community rules (including the default pack) → Inbox.
  */
-export function decide(message: Message, auth: AuthVerdict, context: PipelineContext): Decision {
+export function decide(
+  message: Message,
+  auth: AuthVerdict,
+  context: PipelineContext,
+): Decision {
   const domain = senderDomain(message);
 
-  const brand = context.protectedBrands.find((b) => isSameOrSubdomain(domain, b));
+  const brand = context.protectedBrands.find((b) =>
+    isSameOrSubdomain(domain, b),
+  );
   if (brand !== undefined && !isAuthenticated(domain, auth)) {
     return { folder: 'spam', reason: { kind: 'forged-brand', brand } };
   }
@@ -26,17 +38,26 @@ export function decide(message: Message, auth: AuthVerdict, context: PipelineCon
   const personal = findMatchingRule(context.personalRules, message, auth);
   if (personal?.requireAuth) return ruleDecision(personal);
 
-  const suspicious = displayNameCheck(message, isAuthenticated(domain, auth), domain, context.protectedBrands);
+  const suspicious = displayNameCheck(
+    message,
+    isAuthenticated(domain, auth),
+    domain,
+    context.protectedBrands,
+  );
   if (suspicious !== undefined) return suspicious;
 
-  const rule = personal ?? findMatchingRule(context.communityRules, message, auth);
+  const rule =
+    personal ?? findMatchingRule(context.communityRules, message, auth);
   if (rule !== undefined) return ruleDecision(rule);
 
   return { folder: 'inbox', reason: { kind: 'default' } };
 }
 
 function ruleDecision(rule: Rule): Decision {
-  return { folder: rule.action, reason: { kind: 'rule', ruleId: rule.id, source: rule.source } };
+  return {
+    folder: rule.action,
+    reason: { kind: 'rule', ruleId: rule.id, source: rule.source },
+  };
 }
 
 /**
@@ -50,13 +71,23 @@ function displayNameCheck(
   domain: string,
   brands: readonly string[],
 ): Decision | undefined {
-  const isBrand = (address: string) => brands.some((b) => isSameOrSubdomain(address.split('@')[1] ?? '', b));
-  const address = addressesIn(message.fromName).find((a) => a !== message.from && (!authenticated || isBrand(a)));
-  if (address !== undefined) return { folder: 'spam', reason: { kind: 'display-name-address', address } };
+  const isBrand = (address: string) =>
+    brands.some((b) => isSameOrSubdomain(address.split('@')[1] ?? '', b));
+  const address = addressesIn(message.fromName).find(
+    (a) => a !== message.from && (!authenticated || isBrand(a)),
+  );
+  if (address !== undefined)
+    return {
+      folder: 'spam',
+      reason: { kind: 'display-name-address', address },
+    };
 
   const words = message.fromName.toLowerCase().split(/[^a-z0-9]+/);
-  const brand = brands.find((b) => words.includes(brandName(b)) && !isSameOrSubdomain(domain, b));
-  if (brand !== undefined) return { folder: 'spam', reason: { kind: 'display-name-brand', brand } };
+  const brand = brands.find(
+    (b) => words.includes(brandName(b)) && !isSameOrSubdomain(domain, b),
+  );
+  if (brand !== undefined)
+    return { folder: 'spam', reason: { kind: 'display-name-brand', brand } };
   return undefined;
 }
 
@@ -67,5 +98,7 @@ function brandName(domain: string): string {
 
 /** Email addresses appearing anywhere in a text, lowercased. */
 function addressesIn(text: string): string[] {
-  return (text.match(/[^\s<>()"',;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,}/gi) ?? []).map((a) => a.toLowerCase());
+  return (
+    text.match(/[^\s<>()"',;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,}/gi) ?? []
+  ).map((a) => a.toLowerCase());
 }

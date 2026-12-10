@@ -29,13 +29,18 @@ const account: AccountConfig = {
 
 const context: PipelineContext = {
   personalRules: [],
-  communityRules: parseRules('- id: news\n  match: { from_domain: news.example.org }\n  action: newsletter\n', 'community'),
+  communityRules: parseRules(
+    '- id: news\n  match: { from_domain: news.example.org }\n  action: newsletter\n',
+    'community',
+  ),
   protectedBrands: [],
 };
 
 function raw(uid: number, from: string, authResults?: string): RawMessage {
   const lines = [
-    ...(authResults === undefined ? [] : [`Authentication-Results: ${authResults}`]),
+    ...(authResults === undefined
+      ? []
+      : [`Authentication-Results: ${authResults}`]),
     `From: ${from}`,
     `Subject: Message ${uid}`,
     `Message-ID: <m${uid}@example.org>`,
@@ -50,11 +55,13 @@ function raw(uid: number, from: string, authResults?: string): RawMessage {
 function inbox(messages: RawMessage[]): InboxSource {
   return {
     uidNext: async () => Math.max(0, ...messages.map((m) => m.uid)) + 1,
-    fetchSince: async (_label, afterUid) => messages.filter((m) => m.uid > afterUid),
+    fetchSince: async (_label, afterUid) =>
+      messages.filter((m) => m.uid > afterUid),
   };
 }
 
-const passing = 'mx.example.net; dkim=pass header.d=news.example.org; dmarc=pass header.from=news.example.org';
+const passing =
+  'mx.example.net; dkim=pass header.d=news.example.org; dmarc=pass header.from=news.example.org';
 
 const messages = [
   raw(1, 'a@example.org'),
@@ -66,17 +73,34 @@ const messages = [
 function audit(): { log: AuditLog; lines: () => Record<string, unknown>[] } {
   const path = join(mkdtempSync(join(tmpdir(), 'dry-run-')), 'audit.jsonl');
   const log = AuditLog.open(path);
-  return { log, lines: () => readFileSync(path, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) };
+  return {
+    log,
+    lines: () =>
+      readFileSync(path, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l)),
+  };
 }
 
 describe('sortInbox', () => {
   test('classifies only the newest messages, oldest first', async () => {
-    const results = await sortInbox(inbox(messages), account, context, audit().log, 2);
+    const results = await sortInbox(
+      inbox(messages),
+      account,
+      context,
+      audit().log,
+      2,
+    );
     expect(results.map((r) => [r.uid, r.decision.folder])).toEqual([
       [3, 'newsletter'],
       [4, 'inbox'],
     ]);
-    expect(results[0]).toMatchObject({ messageId: '<m3@example.org>', from: 'hello@news.example.org', subject: 'Message 3' });
+    expect(results[0]).toMatchObject({
+      messageId: '<m3@example.org>',
+      from: 'hello@news.example.org',
+      subject: 'Message 3',
+    });
   });
 
   test('writes one dry-run decision per message to the audit log', async () => {
@@ -100,8 +124,13 @@ describe('sortInbox', () => {
     const { log, lines } = audit();
     const moves: unknown[] = [];
     const tracker = MoveTracker.open(':memory:');
-    const mailbox = { move: async (...args: unknown[]) => void moves.push(args) };
-    await sortInbox(inbox(messages), account, context, log, 2, { mailbox, tracker });
+    const mailbox = {
+      move: async (...args: unknown[]) => void moves.push(args),
+    };
+    await sortInbox(inbox(messages), account, context, log, 2, {
+      mailbox,
+      tracker,
+    });
 
     expect(moves).toEqual([[3, 'inbox', 'newsletter']]);
     expect(lines().map((l) => [l.event, l.uid, l.dry_run])).toEqual([
@@ -114,6 +143,8 @@ describe('sortInbox', () => {
   });
 
   test('handles an empty inbox', async () => {
-    expect(await sortInbox(inbox([]), account, context, audit().log, 10)).toEqual([]);
+    expect(
+      await sortInbox(inbox([]), account, context, audit().log, 10),
+    ).toEqual([]);
   });
 });

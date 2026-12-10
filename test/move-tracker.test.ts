@@ -10,20 +10,30 @@ const later = new Date('2026-12-10T09:00:00Z');
 
 describe('MoveTracker', () => {
   test('knows nothing about a message it has not seen', () => {
-    expect(MoveTracker.open(':memory:').get('fastmail', '<m1@example.org>')).toBeUndefined();
+    expect(
+      MoveTracker.open(':memory:').get('fastmail', '<m1@example.org>'),
+    ).toBeUndefined();
   });
 
   test('remembers where a message was placed, by whom and when', () => {
     const tracker = MoveTracker.open(':memory:');
     tracker.record('fastmail', '<m1@example.org>', 'newsletter', 'system', at);
-    expect(tracker.get('fastmail', '<m1@example.org>')).toEqual({ folder: 'newsletter', placedBy: 'system', placedAt: at });
+    expect(tracker.get('fastmail', '<m1@example.org>')).toEqual({
+      folder: 'newsletter',
+      placedBy: 'system',
+      placedAt: at,
+    });
   });
 
   test('a later placement replaces the earlier one', () => {
     const tracker = MoveTracker.open(':memory:');
     tracker.record('fastmail', '<m1@example.org>', 'newsletter', 'system', at);
     tracker.record('fastmail', '<m1@example.org>', 'inbox', 'user', later);
-    expect(tracker.get('fastmail', '<m1@example.org>')).toEqual({ folder: 'inbox', placedBy: 'user', placedAt: later });
+    expect(tracker.get('fastmail', '<m1@example.org>')).toEqual({
+      folder: 'inbox',
+      placedBy: 'user',
+      placedAt: later,
+    });
   });
 
   test('accounts are separate', () => {
@@ -37,19 +47,32 @@ describe('MoveTracker', () => {
     const first = MoveTracker.open(path);
     first.record('fastmail', '<m1@example.org>', 'spam', 'system', at);
     first.close();
-    expect(MoveTracker.open(path).get('fastmail', '<m1@example.org>')).toEqual({ folder: 'spam', placedBy: 'system', placedAt: at });
+    expect(MoveTracker.open(path).get('fastmail', '<m1@example.org>')).toEqual({
+      folder: 'spam',
+      placedBy: 'system',
+      placedAt: at,
+    });
   });
 });
 
 describe('messageKey', () => {
   test('is the Message-ID when there is one', () => {
-    expect(messageKey(message({ messageId: '<m1@example.org>' }), Buffer.from('raw'))).toBe('<m1@example.org>');
+    expect(
+      messageKey(
+        message({ messageId: '<m1@example.org>' }),
+        Buffer.from('raw'),
+      ),
+    ).toBe('<m1@example.org>');
   });
 
   test('falls back to a hash of the raw message, stable per message', () => {
     const key = messageKey(message({ messageId: '' }), Buffer.from('raw one'));
     expect(key).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(messageKey(message({ messageId: '' }), Buffer.from('raw one'))).toBe(key);
-    expect(messageKey(message({ messageId: '' }), Buffer.from('raw two'))).not.toBe(key);
+    expect(messageKey(message({ messageId: '' }), Buffer.from('raw one'))).toBe(
+      key,
+    );
+    expect(
+      messageKey(message({ messageId: '' }), Buffer.from('raw two')),
+    ).not.toBe(key);
   });
 });

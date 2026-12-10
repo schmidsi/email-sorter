@@ -27,21 +27,35 @@ export class ImapMailbox {
   readonly #options: ConnectOptions;
   #watcher: ImapFlow | undefined;
 
-  private constructor(client: ImapFlow, account: AccountConfig, options: ConnectOptions) {
+  private constructor(
+    client: ImapFlow,
+    account: AccountConfig,
+    options: ConnectOptions,
+  ) {
     this.#client = client;
     this.#account = account;
     this.#options = options;
   }
 
   /** Connects over TLS (always) and verifies the certificate unless `options.tls` says otherwise. */
-  static async connect(account: AccountConfig, options: ConnectOptions = {}): Promise<ImapMailbox> {
-    return new ImapMailbox(await openClient(account, options), account, options);
+  static async connect(
+    account: AccountConfig,
+    options: ConnectOptions = {},
+  ): Promise<ImapMailbox> {
+    return new ImapMailbox(
+      await openClient(account, options),
+      account,
+      options,
+    );
   }
 
   /** Throws if a configured folder does not exist. */
   async checkFolders(): Promise<void> {
     const missing = await this.#missingFolders();
-    if (missing.length > 0) throw new Error(`${this.#account.name}: missing folders: ${missing.join(', ')}`);
+    if (missing.length > 0)
+      throw new Error(
+        `${this.#account.name}: missing folders: ${missing.join(', ')}`,
+      );
   }
 
   /** Creates the configured folders that don't exist yet and returns their paths. Never touches others. */
@@ -52,14 +66,23 @@ export class ImapMailbox {
   }
 
   /** Messages with a UID above `afterUid`, oldest first. Fetched with BODY.PEEK, so \Seen is untouched. */
-  async fetchSince(label: FolderLabel, afterUid: number): Promise<RawMessage[]> {
+  async fetchSince(
+    label: FolderLabel,
+    afterUid: number,
+  ): Promise<RawMessage[]> {
     const lock = await this.#client.getMailboxLock(this.#path(label));
     try {
-      if (this.#client.mailbox === false || this.#client.mailbox.exists === 0) return [];
+      if (this.#client.mailbox === false || this.#client.mailbox.exists === 0)
+        return [];
       const messages: RawMessage[] = [];
-      for await (const msg of this.#client.fetch(`${afterUid + 1}:*`, { uid: true, source: true }, { uid: true })) {
+      for await (const msg of this.#client.fetch(
+        `${afterUid + 1}:*`,
+        { uid: true, source: true },
+        { uid: true },
+      )) {
         // "N:*" also matches the newest message when N is above every UID.
-        if (msg.uid > afterUid && msg.source !== undefined) messages.push({ uid: msg.uid, source: msg.source });
+        if (msg.uid > afterUid && msg.source !== undefined)
+          messages.push({ uid: msg.uid, source: msg.source });
       }
       return messages.sort((a, b) => a.uid - b.uid);
     } finally {
@@ -69,20 +92,33 @@ export class ImapMailbox {
 
   /** The UID the next message in this folder will get. */
   async uidNext(label: FolderLabel): Promise<number> {
-    const status = await this.#client.status(this.#path(label), { uidNext: true });
-    if (!status || status.uidNext === undefined) throw new Error(`${label}: server did not report UIDNEXT`);
+    const status = await this.#client.status(this.#path(label), {
+      uidNext: true,
+    });
+    if (!status || status.uidNext === undefined)
+      throw new Error(`${label}: server did not report UIDNEXT`);
     return status.uidNext;
   }
 
   /** Moves one message. The target must be a sorting folder; Archive, Unsubscribe or any other path is refused. */
   async move(uid: number, from: FolderLabel, to: Folder): Promise<void> {
-    if (!isFolder(to)) throw new Error(`"${String(to)}" is not a target folder`);
+    if (!isFolder(to))
+      throw new Error(`"${String(to)}" is not a target folder`);
     const lock = await this.#client.getMailboxLock(this.#path(from));
     try {
-      const found = await this.#client.search({ uid: String(uid) }, { uid: true });
-      if (!found || !found.includes(uid)) throw new Error(`UID ${uid} not found in ${from}`);
-      const result = await this.#client.messageMove(String(uid), this.#path(to), { uid: true });
-      if (!result) throw new Error(`moving UID ${uid} from ${from} to ${to} failed`);
+      const found = await this.#client.search(
+        { uid: String(uid) },
+        { uid: true },
+      );
+      if (!found || !found.includes(uid))
+        throw new Error(`UID ${uid} not found in ${from}`);
+      const result = await this.#client.messageMove(
+        String(uid),
+        this.#path(to),
+        { uid: true },
+      );
+      if (!result)
+        throw new Error(`moving UID ${uid} from ${from} to ${to} failed`);
     } finally {
       lock.release();
     }
@@ -91,11 +127,16 @@ export class ImapMailbox {
   /** Calls `onNewMail` whenever the inbox grows. Uses its own connection that only IDLEs on the inbox. */
   async watchInbox(onNewMail: () => void): Promise<void> {
     // This connection only ever IDLEs, so start IDLE after 1s instead of imapflow's default 15s.
-    this.#watcher ??= await openClient(this.#account, this.#options, { autoIdleDelay: 1000 });
-    const inbox = this.#path('inbox');
-    this.#watcher.on('exists', (event: { path: string; count: number; prevCount: number }) => {
-      if (event.path === inbox && event.count > event.prevCount) onNewMail();
+    this.#watcher ??= await openClient(this.#account, this.#options, {
+      autoIdleDelay: 1000,
     });
+    const inbox = this.#path('inbox');
+    this.#watcher.on(
+      'exists',
+      (event: { path: string; count: number; prevCount: number }) => {
+        if (event.path === inbox && event.count > event.prevCount) onNewMail();
+      },
+    );
     await this.#watcher.mailboxOpen(inbox, { readOnly: true });
   }
 
@@ -104,7 +145,9 @@ export class ImapMailbox {
   }
 
   async #missingFolders(): Promise<string[]> {
-    const existing = new Set((await this.#client.list()).map((mailbox) => mailbox.path));
+    const existing = new Set(
+      (await this.#client.list()).map((mailbox) => mailbox.path),
+    );
     return Object.values(this.#account.folders)
       .filter((path) => !existing.has(path))
       .sort();
@@ -112,7 +155,10 @@ export class ImapMailbox {
 
   #path(label: FolderLabel): string {
     const path = this.#account.folders[label];
-    if (path === undefined) throw new Error(`folder "${label}" is not configured for ${this.#account.name}`);
+    if (path === undefined)
+      throw new Error(
+        `folder "${label}" is not configured for ${this.#account.name}`,
+      );
     return path;
   }
 }
@@ -132,7 +178,9 @@ async function openClient(
     ...(options.tls === undefined ? {} : { tls: options.tls }),
   });
   // Without a listener, a dropped connection would crash the process. Reconnecting comes with the watcher.
-  client.on('error', (error: Error) => console.error(`imap ${account.name}: ${error.message}`));
+  client.on('error', (error: Error) =>
+    console.error(`imap ${account.name}: ${error.message}`),
+  );
   await client.connect();
   try {
     requireMove(client.capabilities, account.name);
@@ -144,6 +192,12 @@ async function openClient(
 }
 
 /** Throws unless the server has MOVE (RFC 6851). Without it imapflow would copy, flag \Deleted and expunge. */
-export function requireMove(capabilities: ReadonlyMap<string, unknown>, account: string): void {
-  if (!capabilities.has('MOVE')) throw new Error(`${account}: the IMAP server does not support the MOVE extension`);
+export function requireMove(
+  capabilities: ReadonlyMap<string, unknown>,
+  account: string,
+): void {
+  if (!capabilities.has('MOVE'))
+    throw new Error(
+      `${account}: the IMAP server does not support the MOVE extension`,
+    );
 }

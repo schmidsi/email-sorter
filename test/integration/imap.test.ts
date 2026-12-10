@@ -32,7 +32,8 @@ async function uidsIn(path: string): Promise<number[]> {
   const lock = await admin.getMailboxLock(path);
   try {
     const uids: number[] = [];
-    for await (const msg of admin.fetch('1:*', { uid: true })) uids.push(msg.uid);
+    for await (const msg of admin.fetch('1:*', { uid: true }))
+      uids.push(msg.uid);
     return uids;
   } catch {
     return []; // empty mailbox
@@ -69,9 +70,23 @@ beforeAll(async () => {
     },
   };
 
-  admin = new ImapFlow({ host, port, secure: true, tls: TEST_TLS, auth: { user: USER, pass: PASSWORD }, logger: false });
+  admin = new ImapFlow({
+    host,
+    port,
+    secure: true,
+    tls: TEST_TLS,
+    auth: { user: USER, pass: PASSWORD },
+    logger: false,
+  });
   await admin.connect();
-  for (const path of ['Newsletter', 'Papertrail', 'Notifications', 'Ignore', 'Spam', 'Archive']) {
+  for (const path of [
+    'Newsletter',
+    'Papertrail',
+    'Notifications',
+    'Ignore',
+    'Spam',
+    'Archive',
+  ]) {
     await admin.mailboxCreate(path);
   }
 }, 180_000);
@@ -84,8 +99,18 @@ afterAll(async () => {
 describe('ImapMailbox', () => {
   test('exposes only read and move capabilities', () => {
     // A capability test: adding delete/append/flag/send methods must be a deliberate change here.
-    const methods = Object.getOwnPropertyNames(ImapMailbox.prototype).filter((name) => name !== 'constructor');
-    expect(methods.sort()).toEqual(['checkFolders', 'close', 'createFolders', 'fetchSince', 'move', 'uidNext', 'watchInbox']);
+    const methods = Object.getOwnPropertyNames(ImapMailbox.prototype).filter(
+      (name) => name !== 'constructor',
+    );
+    expect(methods.sort()).toEqual([
+      'checkFolders',
+      'close',
+      'createFolders',
+      'fetchSince',
+      'move',
+      'uidNext',
+      'watchInbox',
+    ]);
   });
 
   test('verifies TLS certificates by default (GreenMail uses a self-signed one)', async () => {
@@ -109,35 +134,55 @@ describe('ImapMailbox', () => {
 
     test('checkFolders names the missing folders', async () => {
       const missing = await ImapMailbox.connect(
-        { ...account, folders: { ...account.folders, spam: 'Junk', ignore: 'Ignored' } },
+        {
+          ...account,
+          folders: { ...account.folders, spam: 'Junk', ignore: 'Ignored' },
+        },
         { tls: TEST_TLS },
       );
       try {
-        await expect(missing.checkFolders()).rejects.toThrow(/Ignored.*Junk|Junk.*Ignored/);
+        await expect(missing.checkFolders()).rejects.toThrow(
+          /Ignored.*Junk|Junk.*Ignored/,
+        );
       } finally {
         await missing.close();
       }
     });
 
     test('createFolders creates only the missing configured folders, once', async () => {
-      const config = { ...account, folders: { ...account.folders, papertrail: 'Receipts', unsubscribe: 'Sort/Unsubscribe' } };
+      const config = {
+        ...account,
+        folders: {
+          ...account.folders,
+          papertrail: 'Receipts',
+          unsubscribe: 'Sort/Unsubscribe',
+        },
+      };
       const fresh = await ImapMailbox.connect(config, { tls: TEST_TLS });
       try {
-        expect(await fresh.createFolders()).toEqual(['Receipts', 'Sort/Unsubscribe']);
+        expect(await fresh.createFolders()).toEqual([
+          'Receipts',
+          'Sort/Unsubscribe',
+        ]);
         await expect(fresh.checkFolders()).resolves.toBeUndefined();
         expect(await fresh.createFolders()).toEqual([]);
       } finally {
         await fresh.close();
       }
       const paths = (await admin.list()).map((mailbox) => mailbox.path);
-      expect(paths).toEqual(expect.arrayContaining(['Receipts', 'Sort/Unsubscribe', 'Papertrail']));
+      expect(paths).toEqual(
+        expect.arrayContaining(['Receipts', 'Sort/Unsubscribe', 'Papertrail']),
+      );
     });
 
     test('fetchSince returns raw messages after a UID, oldest first', async () => {
       await admin.append('INBOX', rawMessage(1));
       await admin.append('INBOX', rawMessage(2));
       const all = await mailbox.fetchSince('inbox', 0);
-      expect(all.map((m) => m.source.toString())).toEqual([rawMessage(1), rawMessage(2)]);
+      expect(all.map((m) => m.source.toString())).toEqual([
+        rawMessage(1),
+        rawMessage(2),
+      ]);
 
       const newer = await mailbox.fetchSince('inbox', all[0]!.uid);
       expect(newer.map((m) => m.uid)).toEqual([all[1]!.uid]);
@@ -154,7 +199,11 @@ describe('ImapMailbox', () => {
       const [message] = (await mailbox.fetchSince('inbox', 0)).slice(-1);
       const lock = await admin.getMailboxLock('INBOX');
       try {
-        const fetched = await admin.fetchOne(String(message!.uid), { flags: true }, { uid: true });
+        const fetched = await admin.fetchOne(
+          String(message!.uid),
+          { flags: true },
+          { uid: true },
+        );
         expect(fetched && fetched.flags?.has('\\Seen')).toBe(false);
       } finally {
         lock.release();
@@ -173,8 +222,12 @@ describe('ImapMailbox', () => {
     test('move refuses targets that are not sorting folders', async () => {
       await admin.append('INBOX', rawMessage(5));
       const [message] = (await mailbox.fetchSince('inbox', 0)).slice(-1);
-      await expect(mailbox.move(message!.uid, 'inbox', 'archive' as Folder)).rejects.toThrow(/not a target folder/);
-      await expect(mailbox.move(message!.uid, 'inbox', 'Trash' as Folder)).rejects.toThrow(/not a target folder/);
+      await expect(
+        mailbox.move(message!.uid, 'inbox', 'archive' as Folder),
+      ).rejects.toThrow(/not a target folder/);
+      await expect(
+        mailbox.move(message!.uid, 'inbox', 'Trash' as Folder),
+      ).rejects.toThrow(/not a target folder/);
       expect(await uidsIn('INBOX')).toContain(message!.uid);
     });
 

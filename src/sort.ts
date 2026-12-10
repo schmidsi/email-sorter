@@ -38,14 +38,26 @@ export async function sortInbox(
     const auth = verdictFromHeaders(message, account.authservId);
     const decision = decide(message, auth, context);
     const { messageId, from, subject } = message;
-    await execute({ account: account.name, audit, ...(live && { live }) }, { uid: raw.uid, messageKey: messageKey(message, raw.source), messageId, from, decision });
+    await execute(
+      { account: account.name, audit, ...(live && { live }) },
+      {
+        uid: raw.uid,
+        messageKey: messageKey(message, raw.source),
+        messageId,
+        from,
+        decision,
+      },
+    );
     results.push({ uid: raw.uid, messageId, from, subject, auth, decision });
   }
   return results;
 }
 
 /** UIDs can have gaps (moved or deleted mail), so widen the UID window until it holds `last` messages. */
-async function newest(source: InboxSource, last: number): Promise<RawMessage[]> {
+async function newest(
+  source: InboxSource,
+  last: number,
+): Promise<RawMessage[]> {
   const top = (await source.uidNext('inbox')) - 1;
   for (let window = last; ; window *= 4) {
     const afterUid = Math.max(0, top - window);

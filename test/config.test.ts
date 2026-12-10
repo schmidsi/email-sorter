@@ -66,14 +66,21 @@ ${minimal.replace('    username:', '    port: 1993\n    username:')}      archiv
 
   test('authserv_id defaults for Fastmail and Gmail', () => {
     const gmail = minimal.replace('imap.fastmail.com', 'imap.gmail.com');
-    expect(parseConfig(gmail, env).accounts[0]?.authservId).toBe('mx.google.com');
+    expect(parseConfig(gmail, env).accounts[0]?.authservId).toBe(
+      'mx.google.com',
+    );
   });
 
   test('authserv_id is required for other providers and can be overridden', () => {
     const other = minimal.replace('imap.fastmail.com', 'imap.example.net');
     expect(() => parseConfig(other, env)).toThrow(/authserv_id/);
-    const explicit = other.replace('    username:', '    authserv_id: MX.Example.net\n    username:');
-    expect(parseConfig(explicit, env).accounts[0]?.authservId).toBe('mx.example.net');
+    const explicit = other.replace(
+      '    username:',
+      '    authserv_id: MX.Example.net\n    username:',
+    );
+    expect(parseConfig(explicit, env).accounts[0]?.authservId).toBe(
+      'mx.example.net',
+    );
   });
 
   test('a missing password env var is an error that names the variable', () => {
@@ -93,11 +100,17 @@ ${minimal.replace('    username:', '    port: 1993\n    username:')}      archiv
 
   test.for<[string, string]>([
     ['no accounts', 'accounts: []'],
-    ['inline password', minimal.replace('password_env: FASTMAIL_PASSWORD', 'password: hunter2')],
+    [
+      'inline password',
+      minimal.replace('password_env: FASTMAIL_PASSWORD', 'password: hunter2'),
+    ],
     ['missing target folder', minimal.replace('      spam: Spam\n', '')],
     ['unknown folder', `${minimal}      drafts: Drafts\n`],
     ['two labels on one folder', minimal.replace('spam: Spam', 'spam: Ignore')],
-    ['duplicate account name', `${minimal}${minimal.replace('accounts:\n', '')}`],
+    [
+      'duplicate account name',
+      `${minimal}${minimal.replace('accounts:\n', '')}`,
+    ],
     ['unknown top-level key', `smtp_host: smtp.example.com\n${minimal}`],
     ['non-positive poll interval', `poll_interval_seconds: 0\n${minimal}`],
     ['dry_run as a string', `dry_run: "no"\n${minimal}`],

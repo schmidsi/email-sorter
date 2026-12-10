@@ -7,7 +7,9 @@ import type { AuthVerdict, HeaderLine, Message } from '../src/domain.ts';
 export function message(overrides: Partial<Message> = {}): Message {
   const headerLines: readonly HeaderLine[] =
     overrides.headerLines ??
-    Object.entries(overrides.headers ?? {}).flatMap(([name, values]) => values.map((value) => ({ name, value })));
+    Object.entries(overrides.headers ?? {}).flatMap(([name, values]) =>
+      values.map((value) => ({ name, value })),
+    );
   const headers: Record<string, string[]> = {};
   for (const { name, value } of headerLines) (headers[name] ??= []).push(value);
   return {

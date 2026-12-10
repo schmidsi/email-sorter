@@ -1,27 +1,34 @@
 # email-sorter
 
-Self-hosted, open-source (MIT) service that sorts incoming mail into folders and learns from
-the user's folder moves. See `MARKET_RESEARCH.md` and `docs/backlog/` for context and decisions.
+Self-hosted, open-source (MIT) service that sorts incoming mail into folders and
+learns from the user's folder moves. See `MARKET_RESEARCH.md` and
+`docs/backlog/` for context and decisions.
 
 ## Non-negotiable security constraints
 
-- The service must never be able to send email. No SMTP code, no reply/forward features.
+- The service must never be able to send email. No SMTP code, no reply/forward
+  features.
 - The LLM gets no tools. It returns one label from a fixed enum.
-- Mailbox actions are limited to MOVE between configured folders and CREATE of missing configured
-  folders. Never delete, rename, append, expunge or change flags.
+- Mailbox actions are limited to MOVE between configured folders and CREATE of
+  missing configured folders. Never delete, rename, append, expunge or change
+  flags.
 - Every action goes to the append-only audit log.
 
 ## Workflow
 
-- Always commit and push; don't wait to be asked. Commit as the repo-local git identity ("Simon Agent").
+- Always commit and push; don't wait to be asked. Commit as the repo-local git
+  identity ("Simon Agent").
 - Strict TDD cycle, one commit per step:
   1. Write tests first → commit the **red** tests.
   2. Implement → commit with tests **green**.
   3. Refactor (easier to reason about, less code) → commit with tests **green**.
 - Default branch is `main`.
-- Leak protection: `git config core.hooksPath .githooks` once per clone. Never bypass the
-  pre-push hook (`--no-verify`). Personal patterns go in `.git/info/leak-denylist` (exceptions in `.git/info/leak-allowlist`), never in the repo.
+- Leak protection: `git config core.hooksPath .githooks` once per clone. Never
+  bypass the pre-push hook (`--no-verify`). Personal patterns go in
+  `.git/info/leak-denylist` (exceptions in `.git/info/leak-allowlist`), never in
+  the repo.
 
 ## Communication
 
-- When you need input on several points, number them (1., 2., 3., ...) so they can be answered by number.
+- When you need input on several points, number them (1., 2., 3., ...) so they
+  can be answered by number.

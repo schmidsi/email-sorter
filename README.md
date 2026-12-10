@@ -1,12 +1,17 @@
 # email-sorter
 
-Self-hosted service that sorts incoming mail into folders. It cannot send or delete mail.
+Self-hosted service that sorts incoming mail into folders. It cannot send or
+delete mail.
 
-**Status:** sorting by rules works, run by hand from the command line. Watching the inbox, learning from your moves, and the LLM classifier are planned (see the milestones in [docs/architecture.md](docs/architecture.md)).
+**Status:** sorting by rules works, run by hand from the command line. Watching
+the inbox, learning from your moves, and the LLM classifier are planned (see the
+milestones in [docs/architecture.md](docs/architecture.md)).
 
 ## Quick Start
 
-You need [mise](https://mise.jdx.dev) ([activated in your shell](https://mise.jdx.dev/getting-started.html)) and Docker (running, for the integration tests).
+You need [mise](https://mise.jdx.dev)
+([activated in your shell](https://mise.jdx.dev/getting-started.html)) and
+Docker (running, for the integration tests).
 
 ```sh
 git clone git@github.com:schmidsi/email-sorter.git
@@ -19,36 +24,43 @@ npm test                                 # no mailbox or secrets needed
 
 To run it against your own mailbox:
 
-1. `cp config.example.yaml config.yaml`, then fill in your accounts and folder names.
-2. `cp .env.example .env`, then fill in the 1Password references to your IMAP app passwords. Delete the lines you don't use.
-3. Save a 1Password service account token in the macOS Keychain (on other systems, set `OP_SERVICE_ACCOUNT_TOKEN`):
+1. `cp config.example.yaml config.yaml`, then fill in your accounts and folder
+   names.
+2. `cp .env.example .env`, then fill in the 1Password references to your IMAP
+   app passwords. Delete the lines you don't use.
+3. Save a 1Password service account token in the macOS Keychain (on other
+   systems, set `OP_SERVICE_ACCOUNT_TOKEN`):
    ```sh
    security add-generic-password -a "$USER" -s op-sa-email-sorter -w
    ```
-4. `npm run dry-run` prints where your newest mail would go, without moving anything.
+4. `npm run dry-run` prints where your newest mail would go, without moving
+   anything.
 
-Without 1Password: skip steps 2 and 3, set the password variables in your environment, and run `node src/cli/sort.ts`.
+Without 1Password: skip steps 2 and 3, set the password variables in your
+environment, and run `node src/cli/sort.ts`.
 
 ## Common Tasks
 
-| Command | What it does |
-|---|---|
-| `npm test` | Runs all tests (needs Docker) |
-| `npm run test:unit` | Runs the tests that don't need Docker |
-| `npm run test:watch` | Reruns tests when files change |
-| `npm run typecheck` | Checks the types |
-| `npm run dry-run` | Shows where the newest 20 inbox messages of every account would go. Moves nothing. |
-| `npm run dry-run:last-200` | The same for the newest 200 (also: `dry-run:last-50`) |
-| `npm run create-folders` | Creates the configured folders that are missing on the mail server |
-| `npm run sort-live -- --account NAME` | **Moves** the newest 20 inbox messages of one account |
+| Command                               | What it does                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm test`                            | Runs all tests (needs Docker)                                                      |
+| `npm run test:unit`                   | Runs the tests that don't need Docker                                              |
+| `npm run test:watch`                  | Reruns tests when files change                                                     |
+| `npm run typecheck`                   | Checks the types                                                                   |
+| `npm run dry-run`                     | Shows where the newest 20 inbox messages of every account would go. Moves nothing. |
+| `npm run dry-run:last-200`            | The same for the newest 200 (also: `dry-run:last-50`)                              |
+| `npm run create-folders`              | Creates the configured folders that are missing on the mail server                 |
+| `npm run sort-live -- --account NAME` | **Moves** the newest 20 inbox messages of one account                              |
 
-Add `-- --last N` or `-- --account NAME` to narrow a run: `npm run dry-run -- --account fastmail --last 100`.
+Add `-- --last N` or `-- --account NAME` to narrow a run:
+`npm run dry-run -- --account fastmail --last 100`.
 
 `sort-live` always moves mail, even with `dry_run: true` in `config.yaml`.
 
 ## Software Architecture
 
-The numbers are the suggested reading path: start at **(1)** and follow them to understand the code.
+The numbers are the suggested reading path: start at **(1)** and follow them to
+understand the code.
 
 How one message flows through `src/`:
 
@@ -60,13 +72,18 @@ imap.ts (fetch) → message.ts (parse) → auth.ts (is the sender real?) → pip
 
 - `/README.md` - This file
 - `/docs/` - Contains documentation and project management
-- `/docs/architecture.md` - Overview of the system architecture, including parts not built yet **(1)**
-- `/docs/backlog/` - Decisions and planned work, numbered in the order they came up
+- `/docs/architecture.md` - Overview of the system architecture, including parts
+  not built yet **(1)**
+- `/docs/backlog/` - Decisions and planned work, numbered in the order they came
+  up
 - `/docs/backlog/000_initial_prompt.md` - The original idea
-- `/docs/backlog/001_decisions_from_initial_challenge.md` - What each folder means, and the first decisions
-- `/docs/backlog/002_unsubscribe_folder.md` - Planned: unsubscribing by moving mail to a folder
+- `/docs/backlog/001_decisions_from_initial_challenge.md` - What each folder
+  means, and the first decisions
+- `/docs/backlog/002_unsubscribe_folder.md` - Planned: unsubscribing by moving
+  mail to a folder
 - `/docs/backlog/003_hardening.md` - Planned: security hardening
-- `/docs/backlog/004_decisions_2026-12-08.md` - Decisions from the code walkthrough
+- `/docs/backlog/004_decisions_2026-12-08.md` - Decisions from the code
+  walkthrough
 - `/MARKET_RESEARCH.md` - Existing tools, and why we build our own
 - `/CLAUDE.md` - Security constraints and workflow, for AI agents and humans
 - `/LICENSE` - MIT
@@ -74,24 +91,35 @@ imap.ts (fetch) → message.ts (parse) → auth.ts (is the sender real?) → pip
 **Sorting rules**
 
 - `/rules/` - Hard-coded sorting rules. This folder only contains .yaml files
-- `/rules/community/defaults.yaml` - Built-in rules for receipts, notifications and newsletters **(9)**
-- `/rules/personal/` - Your own rules, which win over the built-in ones (you create it, not in git)
+- `/rules/community/defaults.yaml` - Built-in rules for receipts, notifications
+  and newsletters **(9)**
+- `/rules/personal/` - Your own rules, which win over the built-in ones (you
+  create it, not in git)
 
 **Code**
 
 - `/src/` - The application code
-- `/src/domain.ts` - The core types: `Message`, `AuthVerdict`, `Decision` and the list of folders **(2)**
+- `/src/domain.ts` - The core types: `Message`, `AuthVerdict`, `Decision` and
+  the list of folders **(2)**
 - `/src/cli/` - The commands behind the npm scripts
-- `/src/cli/sort.ts` - Entry point of `dry-run` and `sort-live`: loads config and rules, connects, prints the result **(3)**
+- `/src/cli/sort.ts` - Entry point of `dry-run` and `sort-live`: loads config
+  and rules, connects, prints the result **(3)**
 - `/src/cli/create-folders.ts` - Entry point of `create-folders`
-- `/src/sort.ts` - The main loop: fetch, parse, decide and execute, message by message **(4)**
+- `/src/sort.ts` - The main loop: fetch, parse, decide and execute, message by
+  message **(4)**
 - `/src/message.ts` - Parses a raw email into a `Message` **(5)**
-- `/src/auth.ts` - Reads from the headers whether the sender is genuine (DKIM, SPF, DMARC) **(6)**
-- `/src/pipeline.ts` - Decides which folder a message goes to. The heart of the project **(7)**
-- `/src/rules.ts` - Parses the rule files and finds the best matching rule **(8)**
-- `/src/executor.ts` - Carries out a decision: log it, remember it, move the message **(10)**
-- `/src/imap.ts` - The only code that talks to the mail server. Deliberately cannot delete or send **(11)**
-- `/src/move-tracker.ts` - Remembers in SQLite where we put each message, to recognize your moves later **(12)**
+- `/src/auth.ts` - Reads from the headers whether the sender is genuine (DKIM,
+  SPF, DMARC) **(6)**
+- `/src/pipeline.ts` - Decides which folder a message goes to. The heart of the
+  project **(7)**
+- `/src/rules.ts` - Parses the rule files and finds the best matching rule
+  **(8)**
+- `/src/executor.ts` - Carries out a decision: log it, remember it, move the
+  message **(10)**
+- `/src/imap.ts` - The only code that talks to the mail server. Deliberately
+  cannot delete or send **(11)**
+- `/src/move-tracker.ts` - Remembers in SQLite where we put each message, to
+  recognize your moves later **(12)**
 - `/src/audit.ts` - Tamper-evident log of every action **(13)**
 - `/src/config.ts` - Parses and validates `config.yaml`
 - `/src/create-folders.ts` - Creates missing folders and logs them
@@ -100,11 +128,14 @@ imap.ts (fetch) → message.ts (parse) → auth.ts (is the sender real?) → pip
 **Tests**
 
 - `/test/` - Unit tests, one `<module>.test.ts` per module in `/src/`. Also:
-- `/test/pipeline.test.ts` - The sorting decisions as examples, good to read next to **(7)**
+- `/test/pipeline.test.ts` - The sorting decisions as examples, good to read
+  next to **(7)**
 - `/test/defaults.test.ts` - Tests the built-in rules in `defaults.yaml`
-- `/test/imap-move.test.ts` - Tests that mail servers without MOVE support are refused
+- `/test/imap-move.test.ts` - Tests that mail servers without MOVE support are
+  refused
 - `/test/fixtures.ts` - Helpers to build test messages
-- `/test/integration/imap.test.ts` - Tests `imap.ts` against a real mail server in Docker
+- `/test/integration/imap.test.ts` - Tests `imap.ts` against a real mail server
+  in Docker
 
 **Configuration and tooling**
 
@@ -116,7 +147,8 @@ imap.ts (fetch) → message.ts (parse) → auth.ts (is the sender real?) → pip
 - `/scripts/with-secrets` - Runs a command with the passwords from 1Password
 - `/package.json`, `/package-lock.json` - Dependencies and npm scripts
 - `/mise.toml` - Tool versions
-- `/tsconfig.json`, `/tsconfig.build.json` - TypeScript settings for type checking and for the build
+- `/tsconfig.json`, `/tsconfig.build.json` - TypeScript settings for type
+  checking and for the build
 - `/.gitignore` - Keeps secrets, personal rules and runtime data out of git
 - `/.githooks/pre-push` - Stops pushes containing secrets or personal data
 - `/.githooks/allowed-commit-emails` - Email addresses allowed in commits

@@ -21,8 +21,10 @@ const { values } = parseArgs({
   },
 });
 const last = Number(values.last);
-if (!Number.isInteger(last) || last < 1) throw new Error('--last must be a positive integer');
-if (values.live && values.account === undefined) throw new Error('--live needs --account NAME');
+if (!Number.isInteger(last) || last < 1)
+  throw new Error('--last must be a positive integer');
+if (values.live && values.account === undefined)
+  throw new Error('--live needs --account NAME');
 
 const config = parseConfig(readFileSync(values.config, 'utf8'), process.env);
 
@@ -31,12 +33,20 @@ function loadRules(dir: string, source: string): Rule[] {
   return readdirSync(dir)
     .filter((file) => file.endsWith('.yaml'))
     .sort()
-    .flatMap((file) => parseRules(readFileSync(join(dir, file), 'utf8'), `${source}/${file}`));
+    .flatMap((file) =>
+      parseRules(readFileSync(join(dir, file), 'utf8'), `${source}/${file}`),
+    );
 }
 
 const context = {
-  personalRules: selectLanguages(loadRules('rules/personal', 'personal'), config.languages),
-  communityRules: selectLanguages(loadRules('rules/community', 'community'), config.languages),
+  personalRules: selectLanguages(
+    loadRules('rules/personal', 'personal'),
+    config.languages,
+  ),
+  communityRules: selectLanguages(
+    loadRules('rules/community', 'community'),
+    config.languages,
+  ),
   protectedBrands: config.protectedBrands,
 };
 
@@ -44,35 +54,66 @@ mkdirSync('data', { recursive: true, mode: 0o700 });
 const audit = AuditLog.open('data/audit.jsonl');
 const tracker = values.live ? MoveTracker.open('data/state.sqlite') : undefined;
 
-const accounts = config.accounts.filter((a) => values.account === undefined || a.name === values.account);
-if (accounts.length === 0) throw new Error(`no account named "${values.account}" in ${values.config}`);
+const accounts = config.accounts.filter(
+  (a) => values.account === undefined || a.name === values.account,
+);
+if (accounts.length === 0)
+  throw new Error(`no account named "${values.account}" in ${values.config}`);
 
 for (const account of accounts) {
   let mailbox: ImapMailbox;
   try {
     mailbox = await ImapMailbox.connect(account);
   } catch (error) {
-    console.error(`\n${account.name}: cannot connect: ${(error as { responseText?: string }).responseText ?? String(error)}`);
+    console.error(
+      `\n${account.name}: cannot connect: ${(error as { responseText?: string }).responseText ?? String(error)}`,
+    );
     process.exitCode = 1;
     continue;
   }
   try {
     if (tracker === undefined) {
-      await mailbox.checkFolders().catch((error: Error) => console.warn(`warning: ${error.message} (dry run: not created)`));
+      await mailbox
+        .checkFolders()
+        .catch((error: Error) =>
+          console.warn(`warning: ${error.message} (dry run: not created)`),
+        );
     } else {
       await mailbox.checkFolders(); // a live run needs every folder; create them with `npm run create-folders`
     }
-    const results = await sortInbox(mailbox, account, context, audit, last, tracker && { mailbox, tracker });
+    const results = await sortInbox(
+      mailbox,
+      account,
+      context,
+      audit,
+      last,
+      tracker && { mailbox, tracker },
+    );
 
-    console.log(`\n${account.name}: newest ${results.length} inbox messages${tracker ? ' (LIVE: moved)' : ' (dry run)'}`);
+    console.log(
+      `\n${account.name}: newest ${results.length} inbox messages${tracker ? ' (LIVE: moved)' : ' (dry run)'}`,
+    );
     const counts = new Map<string, number>();
     for (const r of results) {
       counts.set(r.decision.folder, (counts.get(r.decision.folder) ?? 0) + 1);
-      const reason = r.decision.reason.kind === 'rule' ? r.decision.reason.ruleId : r.decision.reason.kind;
+      const reason =
+        r.decision.reason.kind === 'rule'
+          ? r.decision.reason.ruleId
+          : r.decision.reason.kind;
       const auth = r.auth.alignedDomain ?? `unaligned (dmarc=${r.auth.dmarc})`;
-      console.log([r.decision.folder.padEnd(13), reason.padEnd(30), r.from.padEnd(40), auth.padEnd(28), r.subject.slice(0, 60)].join(' '));
+      console.log(
+        [
+          r.decision.folder.padEnd(13),
+          reason.padEnd(30),
+          r.from.padEnd(40),
+          auth.padEnd(28),
+          r.subject.slice(0, 60),
+        ].join(' '),
+      );
     }
-    console.log(`summary: ${[...counts].map(([folder, n]) => `${folder} ${n}`).join(', ')}`);
+    console.log(
+      `summary: ${[...counts].map(([folder, n]) => `${folder} ${n}`).join(', ')}`,
+    );
   } finally {
     await mailbox.close();
   }

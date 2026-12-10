@@ -16,7 +16,10 @@ export interface ExecutorDeps {
   readonly account: string;
   readonly audit: AuditLog;
   /** What acting needs. Absent in a dry run, so a dry run cannot move anything. */
-  readonly live?: { readonly mailbox: Pick<ImapMailbox, 'move'>; readonly tracker: MoveTracker };
+  readonly live?: {
+    readonly mailbox: Pick<ImapMailbox, 'move'>;
+    readonly tracker: MoveTracker;
+  };
   readonly now?: () => Date;
 }
 
@@ -49,7 +52,12 @@ export async function execute(deps: ExecutorDeps, item: Sorted): Promise<void> {
     await live.mailbox.move(uid, 'inbox', folder);
   } catch (error) {
     live.tracker.record(account, messageKey, 'inbox', 'system', now());
-    audit.append({ event: 'move-failed', at: now().toISOString(), ...entry, error: error instanceof Error ? error.message : String(error) });
+    audit.append({
+      event: 'move-failed',
+      at: now().toISOString(),
+      ...entry,
+      error: error instanceof Error ? error.message : String(error),
+    });
     throw error;
   }
   audit.append({ event: 'moved', at: now().toISOString(), ...entry });
