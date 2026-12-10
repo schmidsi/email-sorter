@@ -62,6 +62,13 @@
     from_regex: "(^|[-._+])(no[-_]?reply|do[-_]?not[-_]?reply|notifications?|notify|alerts?)([-._+][^@]*)?@"
   action: notifications
 
+# Notifications: platforms whose mail is about activity on your account (direct messages, logins),
+# although it carries bulk-mail markers.
+- id: default-instagram
+  match:
+    from_domain: instagram.com
+  action: notifications
+
 # Newsletters: news@, newsletter@, xyz-newsletter@. After the notification senders, so
 # noreply-news@ stays a notification.
 - id: default-newsletter-sender
