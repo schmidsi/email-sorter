@@ -103,6 +103,20 @@ describe('default rule pack', () => {
     expect(folderOf(message({ from: 'security@mail.instagram.com', headers: bulk }))).toBe('notifications');
   });
 
+  test('bulk mail from a no-reply sender is a newsletter, not a notification', () => {
+    const feedback = { ...unsubscribe, 'feedback-id': ['1:campaign:brand'] };
+    const oneClick = { ...unsubscribe, 'list-unsubscribe-post': ['List-Unsubscribe=One-Click'] };
+    expect(folderOf(message({ from: 'noreply@marketing.shop.com', headers: feedback }))).toBe('newsletter');
+    expect(folderOf(message({ from: 'noreply@e.paper.com', headers: oneClick }))).toBe('newsletter');
+    expect(folderOf(message({ from: 'noreply@e.paper.com', headers: { ...unsubscribe, precedence: ['bulk'] } }))).toBe('newsletter');
+    expect(folderOf(message({ from: 'noreply-news@paper.com' }))).toBe('newsletter');
+  });
+
+  test('GitHub mail is a notification, although it is sent as list mail', () => {
+    const list = { ...unsubscribe, precedence: ['list'], 'list-unsubscribe-post': ['List-Unsubscribe=One-Click'] };
+    expect(folderOf(message({ from: 'notifications@github.com', headers: list }))).toBe('notifications');
+  });
+
   test('news and newsletter senders are newsletters', () => {
     for (const from of [
       'newsletter@news.brunchelectronik.com',
