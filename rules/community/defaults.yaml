@@ -2,7 +2,7 @@
 #
 # Only identity conditions (from > list_id > from_domain) rank rules against each other.
 # For rules that only use patterns (regexes, headers), the first matching rule in this file wins,
-# so order matters: receipts before notifications before newsletters.
+# so order matters: receipts, then mail that needs action, then newsletters, then notifications.
 #
 # All rules require DKIM/DMARC alignment (the default), so forged mail falls through to the Inbox.
 
@@ -54,23 +54,15 @@
       auto-submitted: "^(?!no$)"
   action: notifications
 
-# Notifications: typical sender addresses of automated mail. Checked before the newsletter rules
-# because GitHub, Slack, Jira etc. also send List-Unsubscribe. The word must stand alone in the
-# local part (google-noreply@, noreply-accounts@, do_not_reply@), not inside another word.
-- id: default-notification-sender
+# Notifications: platforms whose mail is about activity on your account (direct messages, logins,
+# issues), although it carries bulk-mail markers. A pattern, not from_domain, so the rules above
+# still win: "verify your email address" from GitHub stays in the Inbox.
+- id: default-notification-platforms
   match:
-    from_regex: "(^|[-._+])(no[-_]?reply|do[-_]?not[-_]?reply|notifications?|notify|alerts?)([-._+][^@]*)?@"
+    from_regex: "@([^@]+\\.)?(github|instagram)\\.com$"
   action: notifications
 
-# Notifications: platforms whose mail is about activity on your account (direct messages, logins),
-# although it carries bulk-mail markers.
-- id: default-instagram
-  match:
-    from_domain: instagram.com
-  action: notifications
-
-# Newsletters: news@, newsletter@, xyz-newsletter@. After the notification senders, so
-# noreply-news@ stays a notification.
+# Newsletters: news@, newsletter@, xyz-newsletter@.
 - id: default-newsletter-sender
   match:
     from_regex: "(^|[-._+])(news|newsletters?)([-._+][^@]*)?@"
@@ -110,3 +102,11 @@
     headers:
       list-id: "\\.mcsv\\.net>?$"
   action: newsletter
+
+# Notifications: typical sender addresses of automated mail. Checked after the newsletter rules,
+# so marketing sent from a no-reply address is a newsletter. The word must stand alone in the
+# local part (google-noreply@, noreply-accounts@, do_not_reply@), not inside another word.
+- id: default-notification-sender
+  match:
+    from_regex: "(^|[-._+])(no[-_]?reply|do[-_]?not[-_]?reply|notifications?|notify|alerts?)([-._+][^@]*)?@"
+  action: notifications
