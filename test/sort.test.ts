@@ -52,11 +52,14 @@ function raw(uid: number, from: string, authResults?: string): RawMessage {
 }
 
 /** Fake inbox. Note it has no move method: a dry run can't move anything. */
-function inbox(messages: RawMessage[]): InboxSource {
+function inbox(messages: RawMessage[], fetches: number[] = []): InboxSource {
   return {
     uidNext: async () => Math.max(0, ...messages.map((m) => m.uid)) + 1,
-    fetchSince: async (_label, afterUid) =>
-      messages.filter((m) => m.uid > afterUid),
+    fetchSince: async (_label, afterUid, limit = Infinity) => {
+      const batch = messages.filter((m) => m.uid > afterUid).slice(0, limit);
+      fetches.push(batch.length);
+      return batch;
+    },
   };
 }
 
@@ -141,6 +144,52 @@ describe('sortInbox', () => {
     ]);
     expect(tracker.get('test', '<m3@example.org>')?.folder).toBe('newsletter');
     expect(tracker.get('test', '<m4@example.org>')?.folder).toBe('inbox');
+  });
+
+  test('Infinity sorts the whole inbox, reading it in batches', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => raw(i + 1, 'a@b.org'));
+    const fetches: number[] = [];
+    const results = await sortInbox(
+      inbox(many, fetches),
+      account,
+      context,
+      audit().log,
+      Infinity,
+    );
+
+    expect(results.map((r) => r.uid)).toEqual(many.map((m) => m.uid));
+    expect(fetches).toEqual([50, 50, 20, 0]);
+  });
+
+  test('a failed move is reported and the run goes on', async () => {
+    const { log, lines } = audit();
+    const again = [
+      ...messages,
+      raw(5, 'Example News <hello@news.example.org>', passing),
+    ];
+    const tracker = MoveTracker.open(':memory:');
+    const mailbox = {
+      move: async (uid: number) => {
+        if (uid === 3) throw new Error('UID 3 not found in inbox');
+      },
+    };
+    const results = await sortInbox(inbox(again), account, context, log, 3, {
+      mailbox,
+      tracker,
+    });
+
+    expect(results.map((r) => [r.uid, r.error])).toEqual([
+      [3, 'UID 3 not found in inbox'],
+      [4, undefined],
+      [5, undefined],
+    ]);
+    expect(lines().map((l) => [l.event, l.uid])).toEqual([
+      ['decision', 3],
+      ['move-failed', 3],
+      ['decision', 4],
+      ['decision', 5],
+      ['moved', 5],
+    ]);
   });
 
   test('handles an empty inbox', async () => {
