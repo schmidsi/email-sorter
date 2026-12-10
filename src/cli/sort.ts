@@ -1,6 +1,7 @@
-// Usage: npm run dry-run [-- --last N] [--account NAME] [--config config.yaml]
-//        npm run sort-live -- --account NAME [--last N] [--config config.yaml]
-// Classifies the newest inbox messages and prints the decisions. A dry run
+// Usage: npm run dry-run [-- --last N | --all] [--account NAME] [--config FILE]
+//        npm run sort-live -- --account NAME [--last N | --all] [--config FILE]
+// Classifies the newest N inbox messages (default 20), or with --all the whole
+// inbox in batches, and prints the decisions. A dry run
 // moves nothing and covers every account. A live run moves mail to its folder
 // and must name one account.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -16,13 +17,14 @@ import { parseRules, selectLanguages, type Rule } from '../rules.ts';
 const { values } = parseArgs({
   options: {
     last: { type: 'string', default: '20' },
+    all: { type: 'boolean', default: false },
     account: { type: 'string' },
     live: { type: 'boolean', default: false },
     config: { type: 'string', default: 'config.yaml' },
   },
 });
-const last = Number(values.last);
-if (!Number.isInteger(last) || last < 1)
+const last = values.all ? Infinity : Number(values.last);
+if (!values.all && (!Number.isInteger(last) || last < 1))
   throw new Error('--last must be a positive integer');
 if (values.live && values.account === undefined)
   throw new Error('--live needs --account NAME');
@@ -116,6 +118,9 @@ for (const account of accounts) {
     console.log(
       `summary: ${[...counts].map(([folder, n]) => `${folder} ${n}`).join(', ')}`,
     );
+    const failed = results.filter((r) => r.error !== undefined);
+    for (const r of failed) console.error(`failed: UID ${r.uid}: ${r.error}`);
+    if (failed.length > 0) process.exitCode = 1;
   } finally {
     await mailbox.close();
   }

@@ -55,7 +55,8 @@ environment, and run `node src/cli/sort.ts`.
 | `npm run sort-live`        | **Moves** mail, needs `-- --account NAME`    |
 
 The mail commands look at the newest 20 inbox messages. Change that with
-`-- --last N`, or pick one account with `-- --account NAME`:
+`-- --last N`, take the whole inbox with `-- --all` (read in batches of 50), or
+pick one account with `-- --account NAME`:
 `npm run dry-run -- --account fastmail --last 100`.
 
 `sort-live` always moves mail, even with `dry_run: true` in `config.yaml`.
