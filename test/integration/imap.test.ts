@@ -195,9 +195,15 @@ describe('ImapMailbox', () => {
     test('fetchSince with a limit returns only the oldest messages after the UID', async () => {
       const all = await mailbox.fetchSince('inbox', 0);
       expect(all.length).toBeGreaterThanOrEqual(2);
-      expect((await mailbox.fetchSince('inbox', 0, 1)).map((m) => m.uid)).toEqual([all[0]!.uid]);
-      expect((await mailbox.fetchSince('inbox', all[0]!.uid, 1)).map((m) => m.uid)).toEqual([all[1]!.uid]);
-      expect((await mailbox.fetchSince('inbox', 0, 1000)).map((m) => m.uid)).toEqual(all.map((m) => m.uid));
+      expect(
+        (await mailbox.fetchSince('inbox', 0, 1)).map((m) => m.uid),
+      ).toEqual([all[0]!.uid]);
+      expect(
+        (await mailbox.fetchSince('inbox', all[0]!.uid, 1)).map((m) => m.uid),
+      ).toEqual([all[1]!.uid]);
+      expect(
+        (await mailbox.fetchSince('inbox', 0, 1000)).map((m) => m.uid),
+      ).toEqual(all.map((m) => m.uid));
     });
 
     test('uidNext is one above the newest UID', async () => {

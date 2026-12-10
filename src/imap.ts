@@ -77,25 +77,37 @@ export class ImapMailbox {
   }
 
   /**
-   * Messages with a UID above `afterUid`, oldest first. Fetched with BODY.PEEK,
-   * so \Seen is untouched.
+   * Messages with a UID above `afterUid`, oldest first; at most `limit` of
+   * them, so a large folder can be read in batches. Fetched with BODY.PEEK, so
+   * \Seen is untouched.
    */
   async fetchSince(
     label: FolderLabel,
     afterUid: number,
+    limit = Infinity,
   ): Promise<RawMessage[]> {
     const lock = await this.#client.getMailboxLock(this.#path(label));
     try {
       if (this.#client.mailbox === false || this.#client.mailbox.exists === 0)
         return [];
+      // "N:*" also matches the newest message when N is above every UID.
+      const found =
+        (await this.#client.search(
+          { uid: `${afterUid + 1}:*` },
+          { uid: true },
+        )) || [];
+      const uids = found
+        .filter((uid) => uid > afterUid)
+        .toSorted((a, b) => a - b)
+        .slice(0, limit);
+      if (uids.length === 0) return [];
       const messages: RawMessage[] = [];
       for await (const msg of this.#client.fetch(
-        `${afterUid + 1}:*`,
+        uids.join(','),
         { uid: true, source: true },
         { uid: true },
       )) {
-        // "N:*" also matches the newest message when N is above every UID.
-        if (msg.uid > afterUid && msg.source !== undefined)
+        if (msg.source !== undefined)
           messages.push({ uid: msg.uid, source: msg.source });
       }
       return messages.toSorted((a, b) => a.uid - b.uid);
