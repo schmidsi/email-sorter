@@ -89,13 +89,9 @@ ${minimal.replace('    username:', '    port: 1993\n    username:')}      archiv
 
   test('the error does not leak the password', () => {
     const text = minimal.replace('host: imap.fastmail.com', 'host: 42');
-    try {
-      parseConfig(text, env);
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(ConfigError);
-      expect(String(error)).not.toContain('app-password');
-    }
+    const parseInvalid = () => parseConfig(text, env);
+    expect(parseInvalid).toThrow(ConfigError);
+    expect(parseInvalid).not.toThrow(/app-password/);
   });
 
   test.for<[string, string]>([

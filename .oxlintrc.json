@@ -4,7 +4,14 @@
   "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
   "categories": {
     "correctness": "error",
-    "suspicious": "error",
-    "perf": "error"
+    "suspicious": "error"
+  },
+  "rules": {
+    // Helpers may live next to the code that uses them.
+    "unicorn/consistent-function-scoping": "off",
+    // Casts are fine where parsed data enters the program.
+    "typescript/no-unsafe-type-assertion": "off",
+    // Vitest accepts a message as second argument.
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
   }
 }

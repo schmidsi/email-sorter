@@ -21,8 +21,9 @@ export interface Classified {
 }
 
 /**
- * Classify the newest `last` inbox messages and audit each decision. Without `live` this is a dry run:
- * the executor gets no mailbox, so nothing moves. With `live`, mail is moved to its folder.
+ * Classify the newest `last` inbox messages and audit each decision. Without
+ * `live` this is a dry run: the executor gets no mailbox, so nothing moves.
+ * With `live`, mail is moved to its folder.
  */
 export async function sortInbox(
   source: InboxSource,
@@ -53,7 +54,10 @@ export async function sortInbox(
   return results;
 }
 
-/** UIDs can have gaps (moved or deleted mail), so widen the UID window until it holds `last` messages. */
+/**
+ * UIDs can have gaps (moved or deleted mail), so widen the UID window until it
+ * holds `last` messages.
+ */
 async function newest(
   source: InboxSource,
   last: number,

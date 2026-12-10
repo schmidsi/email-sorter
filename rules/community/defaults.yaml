@@ -1,14 +1,17 @@
 # Built-in defaults, loaded as community rules. Your personal rules always win.
 #
-# Only identity conditions (from > list_id > from_domain) rank rules against each other.
-# For rules that only use patterns (regexes, headers), the first matching rule in this file wins,
-# so order matters: receipts, then codes and mail that needs action, then notifications, then newsletters.
+# Only identity conditions (from > list_id > from_domain) rank rules against
+# each other. For rules that only use patterns (regexes, headers), the first
+# matching rule in this file wins, so order matters: receipts, then codes and
+# mail that needs action, then notifications, then newsletters.
 #
-# All rules require DKIM/DMARC alignment (the default), so forged mail falls through to the Inbox.
+# All rules require DKIM/DMARC alignment (the default), so forged mail falls
+# through to the Inbox.
 
-# Papertrail: receipts, invoices, order and payment confirmations. One rule per language;
-# config.yaml `languages:` picks which ones load. Note: \b is ASCII-only, so every word must
-# start and end with an ASCII letter or digit (write "relev(é|e) de compte", not "relevé").
+# Papertrail: receipts, invoices, order and payment confirmations. One rule per
+# language; config.yaml `languages:` picks which ones load. Note: \b is
+# ASCII-only, so every word must start and end with an ASCII letter or digit
+# (write "relev(é|e) de compte", not "relevé").
 - id: default-receipt-subject-en
   language: en
   match:
@@ -43,8 +46,9 @@
       ordine|estratto conto)\\b"
   action: papertrail
 
-# Notifications: one-time codes. You need them for a minute and never again. Before the Inbox rule
-# below, so "email verification code" is a code and not an address to verify.
+# Notifications: one-time codes. You need them for a minute and never again.
+# Before the Inbox rule below, so "email verification code" is a code and not an
+# address to verify.
 - id: default-one-time-code-en
   language: en
   match:
@@ -88,24 +92,26 @@
       auto-submitted: '^(?!no$)'
   action: notifications
 
-# Notifications: platforms whose mail is about activity on your account (direct messages, logins,
-# issues), although it carries bulk-mail markers. A pattern, not from_domain, so the rules above
-# still win: "verify your email address" from GitHub stays in the Inbox.
+# Notifications: platforms whose mail is about activity on your account (direct
+# messages, logins, issues), although it carries bulk-mail markers. A pattern,
+# not from_domain, so the rules above still win: "verify your email address"
+# from GitHub stays in the Inbox.
 - id: default-notification-platforms
   match:
     from_regex: "@([^@]+\\.)?(github|instagram)\\.com$"
   action: notifications
 
-# Notifications: typical sender addresses of automated mail. Checked before the newsletter rules:
-# a newsletter in Notifications is the smaller mistake than a notification in Newsletter. The word
-# must stand alone in the local part (google-noreply@, noreply-accounts@, do_not_reply@).
+# Notifications: typical sender addresses of automated mail. Checked before the
+# newsletter rules: a newsletter in Notifications is the smaller mistake than a
+# notification in Newsletter. The word must stand alone in the local part
+# (google-noreply@, noreply-accounts@, do_not_reply@).
 - id: default-notification-sender
   match:
     from_regex: '(^|[-._+])(no[-_]?reply|do[-_]?not[-_]?reply|notifications?|notify|alerts?)([-._+][^@]*)?@'
   action: notifications
 
-# Newsletters: news@, newsletter@, xyz-newsletter@. After the notification senders, so
-# noreply-news@ stays a notification.
+# Newsletters: news@, newsletter@, xyz-newsletter@. After the notification
+# senders, so noreply-news@ stays a notification.
 - id: default-newsletter-sender
   match:
     from_regex: '(^|[-._+])(news|newsletters?)([-._+][^@]*)?@'
@@ -126,7 +132,8 @@
       feedback-id: '.'
   action: newsletter
 
-# Newsletters: one-click unsubscribe (RFC 8058), which mailbox providers require of bulk senders.
+# Newsletters: one-click unsubscribe (RFC 8058), which mailbox providers require
+# of bulk senders.
 - id: default-one-click-unsubscribe
   match:
     headers:

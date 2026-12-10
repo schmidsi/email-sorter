@@ -1,7 +1,8 @@
-// Usage: npm run dry-run   [-- --last N] [--account NAME] [--config config.yaml]
+// Usage: npm run dry-run [-- --last N] [--account NAME] [--config config.yaml]
 //        npm run sort-live -- --account NAME [--last N] [--config config.yaml]
-// Classifies the newest inbox messages and prints the decisions. A dry run moves nothing and covers
-// every account. A live run moves mail to its folder and must name one account.
+// Classifies the newest inbox messages and prints the decisions. A dry run
+// moves nothing and covers every account. A live run moves mail to its folder
+// and must name one account.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -32,7 +33,7 @@ function loadRules(dir: string, source: string): Rule[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((file) => file.endsWith('.yaml'))
-    .sort()
+    .toSorted()
     .flatMap((file) =>
       parseRules(readFileSync(join(dir, file), 'utf8'), `${source}/${file}`),
     );
@@ -79,7 +80,8 @@ for (const account of accounts) {
           console.warn(`warning: ${error.message} (dry run: not created)`),
         );
     } else {
-      await mailbox.checkFolders(); // a live run needs every folder; create them with `npm run create-folders`
+      // A live run needs every folder: `npm run create-folders` creates them.
+      await mailbox.checkFolders();
     }
     const results = await sortInbox(
       mailbox,

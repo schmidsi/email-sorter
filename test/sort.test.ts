@@ -67,7 +67,8 @@ const messages = [
   raw(1, 'a@example.org'),
   raw(2, 'b@example.org'),
   raw(3, 'Example News <hello@news.example.org>', passing),
-  raw(4, 'Example News <hello@news.example.org>'), // unauthenticated: the rule requires auth
+  // Unauthenticated: the rule requires auth.
+  raw(4, 'Example News <hello@news.example.org>'),
 ];
 
 function audit(): { log: AuditLog; lines: () => Record<string, unknown>[] } {

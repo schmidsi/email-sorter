@@ -3,7 +3,10 @@ import type { ConnectionOptions } from 'node:tls';
 import type { AccountConfig, FolderMap } from './config.ts';
 import { isFolder, type Folder } from './domain.ts';
 
-/** A configured folder: a sorting target, or Archive/Unsubscribe (read, never moved into). */
+/**
+ * A configured folder: a sorting target, or Archive/Unsubscribe (read, never
+ * moved into).
+ */
 export type FolderLabel = keyof FolderMap;
 
 export interface RawMessage {
@@ -17,9 +20,11 @@ export interface ConnectOptions {
 }
 
 /**
- * The only IMAP adapter. It can list folders, create missing configured folders, read UIDNEXT, fetch messages
- * without marking them read, watch the inbox, and MOVE between configured folders. Nothing else:
- * no delete, rename, append, expunge or flag changes. The underlying client is private, so the rest of the code can't reach it.
+ * The only IMAP adapter. It can list folders, create missing configured
+ * folders, read UIDNEXT, fetch messages without marking them read, watch the
+ * inbox, and MOVE between configured folders. Nothing else: no delete, rename,
+ * append, expunge or flag changes. The underlying client is private, so the
+ * rest of the code can't reach it.
  */
 export class ImapMailbox {
   readonly #client: ImapFlow;
@@ -37,7 +42,10 @@ export class ImapMailbox {
     this.#options = options;
   }
 
-  /** Connects over TLS (always) and verifies the certificate unless `options.tls` says otherwise. */
+  /**
+   * Connects over TLS (always) and verifies the certificate unless
+   * `options.tls` says otherwise.
+   */
   static async connect(
     account: AccountConfig,
     options: ConnectOptions = {},
@@ -58,14 +66,20 @@ export class ImapMailbox {
       );
   }
 
-  /** Creates the configured folders that don't exist yet and returns their paths. Never touches others. */
+  /**
+   * Creates the configured folders that don't exist yet and returns their
+   * paths. Never touches others.
+   */
   async createFolders(): Promise<string[]> {
     const missing = await this.#missingFolders();
     for (const path of missing) await this.#client.mailboxCreate(path);
     return missing;
   }
 
-  /** Messages with a UID above `afterUid`, oldest first. Fetched with BODY.PEEK, so \Seen is untouched. */
+  /**
+   * Messages with a UID above `afterUid`, oldest first. Fetched with BODY.PEEK,
+   * so \Seen is untouched.
+   */
   async fetchSince(
     label: FolderLabel,
     afterUid: number,
@@ -84,7 +98,7 @@ export class ImapMailbox {
         if (msg.uid > afterUid && msg.source !== undefined)
           messages.push({ uid: msg.uid, source: msg.source });
       }
-      return messages.sort((a, b) => a.uid - b.uid);
+      return messages.toSorted((a, b) => a.uid - b.uid);
     } finally {
       lock.release();
     }
@@ -100,7 +114,10 @@ export class ImapMailbox {
     return status.uidNext;
   }
 
-  /** Moves one message. The target must be a sorting folder; Archive, Unsubscribe or any other path is refused. */
+  /**
+   * Moves one message. The target must be a sorting folder; Archive,
+   * Unsubscribe or any other path is refused.
+   */
   async move(uid: number, from: FolderLabel, to: Folder): Promise<void> {
     if (!isFolder(to))
       throw new Error(`"${String(to)}" is not a target folder`);
@@ -124,9 +141,13 @@ export class ImapMailbox {
     }
   }
 
-  /** Calls `onNewMail` whenever the inbox grows. Uses its own connection that only IDLEs on the inbox. */
+  /**
+   * Calls `onNewMail` whenever the inbox grows. Uses its own connection that
+   * only IDLEs on the inbox.
+   */
   async watchInbox(onNewMail: () => void): Promise<void> {
-    // This connection only ever IDLEs, so start IDLE after 1s instead of imapflow's default 15s.
+    // This connection only ever IDLEs, so start IDLE after 1s instead of
+    // imapflow's default 15s.
     this.#watcher ??= await openClient(this.#account, this.#options, {
       autoIdleDelay: 1000,
     });
@@ -150,7 +171,7 @@ export class ImapMailbox {
     );
     return Object.values(this.#account.folders)
       .filter((path) => !existing.has(path))
-      .sort();
+      .toSorted();
   }
 
   #path(label: FolderLabel): string {
@@ -177,7 +198,8 @@ async function openClient(
     logger: false,
     ...(options.tls === undefined ? {} : { tls: options.tls }),
   });
-  // Without a listener, a dropped connection would crash the process. Reconnecting comes with the watcher.
+  // Without a listener, a dropped connection would crash the process.
+  // Reconnecting comes with the watcher.
   client.on('error', (error: Error) =>
     console.error(`imap ${account.name}: ${error.message}`),
   );
@@ -191,7 +213,10 @@ async function openClient(
   return client;
 }
 
-/** Throws unless the server has MOVE (RFC 6851). Without it imapflow would copy, flag \Deleted and expunge. */
+/**
+ * Throws unless the server has MOVE (RFC 6851). Without it imapflow would copy,
+ * flag \Deleted and expunge.
+ */
 export function requireMove(
   capabilities: ReadonlyMap<string, unknown>,
   account: string,

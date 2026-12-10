@@ -5,7 +5,8 @@ import type { AccountConfig } from '../../src/config.ts';
 import type { Folder } from '../../src/domain.ts';
 import { ImapMailbox } from '../../src/imap.ts';
 
-// GreenMail: an in-memory IMAP server. IMAPS on 3993 with a self-signed certificate.
+// GreenMail: an in-memory IMAP server. IMAPS on 3993 with a self-signed
+// certificate.
 const IMAGE = 'greenmail/standalone:2.1.17';
 const USER = 'me@example.com';
 const PASSWORD = 'secret';
@@ -13,7 +14,8 @@ const TEST_TLS = { rejectUnauthorized: false };
 
 let container: StartedTestContainer;
 let account: AccountConfig;
-let admin: ImapFlow; // test-only client with full IMAP access, used to set up and inspect the server
+/** Test-only client with full IMAP access, to set up and inspect the server. */
+let admin: ImapFlow;
 
 function rawMessage(n: number, subject = `Message ${n}`): string {
   return [
@@ -98,11 +100,12 @@ afterAll(async () => {
 
 describe('ImapMailbox', () => {
   test('exposes only read and move capabilities', () => {
-    // A capability test: adding delete/append/flag/send methods must be a deliberate change here.
+    // A capability test: adding delete/append/flag/send methods must be a
+    // deliberate change here.
     const methods = Object.getOwnPropertyNames(ImapMailbox.prototype).filter(
       (name) => name !== 'constructor',
     );
-    expect(methods.sort()).toEqual([
+    expect(methods.toSorted()).toEqual([
       'checkFolders',
       'close',
       'createFolders',
@@ -114,7 +117,7 @@ describe('ImapMailbox', () => {
   });
 
   test('verifies TLS certificates by default (GreenMail uses a self-signed one)', async () => {
-    await expect(ImapMailbox.connect(account)).rejects.toThrow();
+    await expect(ImapMailbox.connect(account)).rejects.toThrow(/self-signed/);
   });
 
   describe('with a connection', () => {
@@ -169,7 +172,7 @@ describe('ImapMailbox', () => {
       } finally {
         await fresh.close();
       }
-      const paths = (await admin.list()).map((mailbox) => mailbox.path);
+      const paths = (await admin.list()).map((box) => box.path);
       expect(paths).toEqual(
         expect.arrayContaining(['Receipts', 'Sort/Unsubscribe', 'Papertrail']),
       );
@@ -232,13 +235,16 @@ describe('ImapMailbox', () => {
     });
 
     test('move fails loudly when the message does not exist', async () => {
-      await expect(mailbox.move(999_999, 'inbox', 'spam')).rejects.toThrow();
+      await expect(mailbox.move(999_999, 'inbox', 'spam')).rejects.toThrow(
+        /UID 999999 not found/,
+      );
     });
 
     test('watchInbox calls back when new mail arrives', async () => {
       let signal = () => {};
       const arrived = new Promise<void>((resolve) => (signal = resolve));
-      await mailbox.watchInbox(() => signal()); // resolves once the watcher is listening
+      // Resolves once the watcher is listening.
+      await mailbox.watchInbox(() => signal());
       await admin.append('INBOX', rawMessage(6));
       await expect(arrived).resolves.toBeUndefined();
     }, 15_000);

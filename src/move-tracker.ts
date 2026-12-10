@@ -12,8 +12,8 @@ export interface Placement {
 }
 
 /**
- * Remembers the last known folder of every message. Our own moves are recorded before they
- * happen, so a message found anywhere else was moved by the user.
+ * Remembers the last known folder of every message. Our own moves are recorded
+ * before they happen, so a message found anywhere else was moved by the user.
  */
 export class MoveTracker {
   readonly #db: DatabaseSync;
@@ -22,7 +22,10 @@ export class MoveTracker {
     this.#db = db;
   }
 
-  /** Opens (or creates) the SQLite file at `path`; ":memory:" keeps it in memory. */
+  /**
+   * Opens (or creates) the SQLite file at `path`; ":memory:" keeps it in
+   * memory.
+   */
   static open(path: string): MoveTracker {
     const db = new DatabaseSync(path);
     db.exec(`CREATE TABLE IF NOT EXISTS placements (
@@ -38,7 +41,7 @@ export class MoveTracker {
 
   record(
     account: string,
-    messageKey: string,
+    key: string,
     folder: keyof FolderMap,
     placedBy: PlacedBy,
     at: Date,
@@ -47,15 +50,15 @@ export class MoveTracker {
       .prepare(
         'INSERT OR REPLACE INTO placements (account, message_key, folder, placed_by, placed_at) VALUES (?, ?, ?, ?, ?)',
       )
-      .run(account, messageKey, folder, placedBy, at.toISOString());
+      .run(account, key, folder, placedBy, at.toISOString());
   }
 
-  get(account: string, messageKey: string): Placement | undefined {
+  get(account: string, key: string): Placement | undefined {
     const row = this.#db
       .prepare(
         'SELECT folder, placed_by, placed_at FROM placements WHERE account = ? AND message_key = ?',
       )
-      .get(account, messageKey);
+      .get(account, key);
     if (row === undefined) return undefined;
     return {
       folder: row.folder as keyof FolderMap,
@@ -69,7 +72,10 @@ export class MoveTracker {
   }
 }
 
-/** Identifies a message across folders: its Message-ID, or a hash of the raw message if it has none. */
+/**
+ * Identifies a message across folders: its Message-ID, or a hash of the raw
+ * message if it has none.
+ */
 export function messageKey(message: Message, source: Buffer): string {
   return message.messageId !== ''
     ? message.messageId

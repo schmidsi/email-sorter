@@ -3,7 +3,10 @@ import { FOLDERS, type Folder } from './domain.ts';
 import { isLanguageCode } from './rules.ts';
 import { findDuplicate } from './util.ts';
 
-/** Folders the service reads but never moves into: Archive (learning) and Unsubscribe (action queue). */
+/**
+ * Folders the service reads but never moves into: Archive (learning) and
+ * Unsubscribe (action queue).
+ */
 const OPTIONAL_FOLDERS = ['archive', 'unsubscribe'] as const;
 type OptionalFolder = (typeof OPTIONAL_FOLDERS)[number];
 
@@ -16,7 +19,9 @@ export interface AccountConfig {
   readonly port: number;
   readonly username: string;
   readonly password: string;
-  /** Authentication-Results from this server (or its subdomains) are trusted. */
+  /**
+   * Authentication-Results from this server (or its subdomains) are trusted.
+   */
   readonly authservId: string;
   readonly folders: FolderMap;
 }
@@ -25,7 +30,9 @@ export interface Config {
   readonly dryRun: boolean;
   readonly pollIntervalSeconds: number;
   readonly protectedBrands: readonly string[];
-  /** ISO 639-1 codes; selects language-specific rules such as receipt subjects. */
+  /**
+   * ISO 639-1 codes; selects language-specific rules such as receipt subjects.
+   */
   readonly languages: readonly string[];
   readonly accounts: readonly AccountConfig[];
 }
@@ -34,7 +41,10 @@ export class ConfigError extends Error {
   override name = 'ConfigError';
 }
 
-/** authserv-id used in Authentication-Results by well-known providers, by IMAP host. */
+/**
+ * authserv-id used in Authentication-Results by well-known providers, by IMAP
+ * host.
+ */
 const KNOWN_AUTHSERV_IDS: Readonly<Record<string, string>> = {
   'imap.fastmail.com': 'messagingengine.com',
   'imap.gmail.com': 'mx.google.com',
@@ -42,7 +52,9 @@ const KNOWN_AUTHSERV_IDS: Readonly<Record<string, string>> = {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** Parse config.yaml. Secrets come only from env; the config names the variable. */
+/**
+ * Parse config.yaml. Secrets come only from env; the config names the variable.
+ */
 export function parseConfig(text: string, env: Env): Config {
   const raw = record(parse(text) ?? {}, 'config');
   onlyKeys(

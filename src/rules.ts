@@ -18,7 +18,10 @@ export interface RuleMatch {
   readonly from_regex?: string;
   /** Case-insensitive regex tested against the subject. */
   readonly subject_regex?: string;
-  /** Header name (lowercase) → case-insensitive regex. Each header must be present with a matching value. */
+  /**
+   * Header name (lowercase) → case-insensitive regex. Each header must be
+   * present with a matching value.
+   */
   readonly headers?: Readonly<Record<string, string>>;
 }
 
@@ -30,7 +33,10 @@ export interface Rule {
   readonly action: Folder;
   /** "personal" or "community:<pack>". */
   readonly source: string;
-  /** ISO 639-1 code for language-specific rules (e.g. subject words). Untagged rules always apply. */
+  /**
+   * ISO 639-1 code for language-specific rules (e.g. subject words). Untagged
+   * rules always apply.
+   */
   readonly language?: string;
 }
 
@@ -142,7 +148,7 @@ function regex(value: unknown, where: string): string {
   if (typeof value !== 'string')
     throw new RuleParseError(`${where} must be a string`);
   try {
-    new RegExp(value, 'i');
+    RegExp(value, 'i'); // throws if invalid
   } catch {
     throw new RuleParseError(`${where} is not a valid regex`);
   }
@@ -150,8 +156,9 @@ function regex(value: unknown, where: string): string {
 }
 
 /**
- * The most specific rule matching the message, or undefined. Specificity comes only from identity
- * conditions (sender > list > domain); pattern conditions narrow but don't rank. Ties go to the earlier rule.
+ * The most specific rule matching the message, or undefined. Specificity comes
+ * only from identity conditions (sender > list > domain); pattern conditions
+ * narrow but don't rank. Ties go to the earlier rule.
  */
 export function findMatchingRule(
   rules: readonly Rule[],
@@ -219,7 +226,10 @@ export function isSameOrSubdomain(domain: string, parent: string): boolean {
   return domain === parent || domain.endsWith(`.${parent}`);
 }
 
-/** The List-Id identifier: the part inside angle brackets, or the whole value. Lowercase. */
+/**
+ * The List-Id identifier: the part inside angle brackets, or the whole value.
+ * Lowercase.
+ */
 export function listId(message: Message): string | undefined {
   const value = message.headers['list-id']?.[0];
   if (value === undefined) return undefined;

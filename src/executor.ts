@@ -15,7 +15,9 @@ export interface Sorted {
 export interface ExecutorDeps {
   readonly account: string;
   readonly audit: AuditLog;
-  /** What acting needs. Absent in a dry run, so a dry run cannot move anything. */
+  /**
+   * What acting needs. Absent in a dry run, so a dry run cannot move anything.
+   */
   readonly live?: {
     readonly mailbox: Pick<ImapMailbox, 'move'>;
     readonly tracker: MoveTracker;
@@ -24,8 +26,9 @@ export interface ExecutorDeps {
 }
 
 /**
- * Applies a decision to an inbox message: audit entry → MoveTracker record → move. The record comes
- * before the move, so the move is never mistaken for one the user made.
+ * Applies a decision to an inbox message: audit entry → MoveTracker record →
+ * move. The record comes before the move, so the move is never mistaken for one
+ * the user made.
  */
 export async function execute(deps: ExecutorDeps, item: Sorted): Promise<void> {
   const { account, audit, live, now = () => new Date() } = deps;

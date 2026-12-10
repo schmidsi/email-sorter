@@ -1,4 +1,7 @@
-/** Target folders the service may move mail into. Archive is the user's "done" and never a target. */
+/**
+ * Target folders the service may move mail into. Archive is the user's "done"
+ * and never a target.
+ */
 export const FOLDERS = [
   'inbox',
   'newsletter',
@@ -15,7 +18,10 @@ export function isFolder(value: unknown): value is Folder {
   );
 }
 
-/** A parsed incoming message. Header names are lowercase; a header may occur several times. */
+/**
+ * A parsed incoming message. Header names are lowercase; a header may occur
+ * several times.
+ */
 export interface Message {
   readonly messageId: string;
   /** Lowercased address from the From header, e.g. "news@example.com". */
@@ -36,12 +42,18 @@ export interface HeaderLine {
 
 export type AuthResult = 'pass' | 'fail' | 'none';
 
-/** Authentication outcome for a message, produced by the AuthVerifier (milestone 2). */
+/**
+ * Authentication outcome for a message, produced by the AuthVerifier (milestone
+ * 2).
+ */
 export interface AuthVerdict {
   readonly dkim: AuthResult;
   readonly spf: AuthResult;
   readonly dmarc: AuthResult;
-  /** Domain that passed DKIM/DMARC alignment with the From domain, or null if none. */
+  /**
+   * Domain that passed DKIM/DMARC alignment with the From domain, or null if
+   * none.
+   */
   readonly alignedDomain: string | null;
 }
 

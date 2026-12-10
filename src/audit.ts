@@ -16,8 +16,9 @@ export interface ChainResult {
 }
 
 /**
- * One JSONL line: the fields, then `prev_hash`, then `hash` = sha256 over the line without `hash`.
- * Changing, removing or reordering any line breaks the chain from that point on.
+ * One JSONL line: the fields, then `prev_hash`, then `hash` = sha256 over the
+ * line without `hash`. Changing, removing or reordering any line breaks the
+ * chain from that point on.
  */
 export function chainEntry(
   prevHash: string,
@@ -30,8 +31,9 @@ export function chainEntry(
 }
 
 /**
- * Check every line's hash and link, and report every break. After a bad line, verification resyncs:
- * an unparseable or self-inconsistent line is skipped; a valid line with a wrong link starts a new chain.
+ * Check every line's hash and link, and report every break. After a bad line,
+ * verification resyncs: an unparseable or self-inconsistent line is skipped; a
+ * valid line with a wrong link starts a new chain.
  */
 export function verifyChain(lines: readonly string[]): ChainResult {
   let prev = GENESIS_HASH;
@@ -58,9 +60,10 @@ export function verifyChain(lines: readonly string[]): ChainResult {
 }
 
 /**
- * Append-only audit log file. Only ever appends (O_APPEND), so it works with `chattr +a` on the host.
- * Opening verifies the whole chain. Each break not yet recorded gets a `chain-break` entry, so tampering
- * or a crash mid-write stays visible without stopping the service.
+ * Append-only audit log file. Only ever appends (O_APPEND), so it works with
+ * `chattr +a` on the host. Opening verifies the whole chain. Each break not yet
+ * recorded gets a `chain-break` entry, so tampering or a crash mid-write stays
+ * visible without stopping the service.
  */
 export class AuditLog {
   /** Every break found when the log was opened. */

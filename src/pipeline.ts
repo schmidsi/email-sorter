@@ -10,14 +10,18 @@ import {
 export interface PipelineContext {
   readonly personalRules: readonly Rule[];
   readonly communityRules: readonly Rule[];
-  /** Domains often impersonated (apple.com, paypal.com, ...). Unauthenticated mail from them is spam. */
+  /**
+   * Domains often impersonated (apple.com, paypal.com, ...). Unauthenticated
+   * mail from them is spam.
+   */
   readonly protectedBrands: readonly string[];
 }
 
 /**
  * Decide where a message goes. Pure: same input, same decision.
- * Order: forged brand → authenticated personal rules → display-name checks → remaining personal rules →
- * community rules (including the default pack) → Inbox.
+ * Order: forged brand → authenticated personal rules → display-name checks →
+ * remaining personal rules → community rules (including the default pack) →
+ * Inbox.
  */
 export function decide(
   message: Message,
@@ -33,8 +37,8 @@ export function decide(
     return { folder: 'spam', reason: { kind: 'forged-brand', brand } };
   }
 
-  // An authenticated personal rule is the user's explicit word on this sender, e.g. a contact form
-  // that puts the visitor's address in the display name.
+  // An authenticated personal rule is the user's explicit word on this sender,
+  // e.g. a contact form that puts the visitor's address in the display name.
   const personal = findMatchingRule(context.personalRules, message, auth);
   if (personal?.requireAuth) return ruleDecision(personal);
 
@@ -61,9 +65,10 @@ function ruleDecision(rule: Rule): Decision {
 }
 
 /**
- * Spam if the display name shows a protected brand the sender isn't, or another address and the
- * sender is unauthenticated. Authenticated platforms often show who they send for:
- * "Studio info@studio.ch via Eversports" <no-reply@eversports.com>.
+ * Spam if the display name shows a protected brand the sender isn't, or another
+ * address and the sender is unauthenticated. Authenticated platforms often show
+ * who they send for: "Studio info@studio.ch via Eversports"
+ * <no-reply@eversports.com>.
  */
 function displayNameCheck(
   message: Message,

@@ -14,7 +14,8 @@ test('a server with the MOVE extension is accepted', () => {
 });
 
 test('a server without the MOVE extension is refused', () => {
-  // Without MOVE, imapflow falls back to COPY + \Deleted + EXPUNGE, which this service must never do.
+  // Without MOVE, imapflow falls back to COPY + \Deleted + EXPUNGE, which this
+  // service must never do.
   expect(() => requireMove(new Map([['IDLE', true]]), 'test')).toThrow(
     /test: .*MOVE/,
   );

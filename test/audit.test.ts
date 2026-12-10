@@ -31,8 +31,12 @@ describe('chainEntry', () => {
   });
 
   test('rejects reserved keys', () => {
-    expect(() => chainEntry(GENESIS_HASH, { hash: 'x' })).toThrow();
-    expect(() => chainEntry(GENESIS_HASH, { prev_hash: 'x' })).toThrow();
+    expect(() => chainEntry(GENESIS_HASH, { hash: 'x' })).toThrow(
+      /must not use/,
+    );
+    expect(() => chainEntry(GENESIS_HASH, { prev_hash: 'x' })).toThrow(
+      /must not use/,
+    );
   });
 });
 

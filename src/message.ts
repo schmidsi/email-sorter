@@ -1,7 +1,10 @@
 import { simpleParser } from 'mailparser';
 import type { Message } from './domain.ts';
 
-/** Parse a raw RFC 5322 message. Header values are kept raw (unfolded, not decoded). */
+/**
+ * Parse a raw RFC 5322 message. Header values are kept raw (unfolded, not
+ * decoded).
+ */
 export async function parseMessage(source: Buffer | string): Promise<Message> {
   const parsed = await simpleParser(source, {
     skipHtmlToText: true,

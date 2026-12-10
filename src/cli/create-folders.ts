@@ -1,5 +1,6 @@
 // Usage: npm run create-folders [-- --account NAME] [--config config.yaml]
-// Creates the configured folders that are missing in each account. Touches nothing else.
+// Creates the configured folders that are missing in each account. Touches
+// nothing else.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';

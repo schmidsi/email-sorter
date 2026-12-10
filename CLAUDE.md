@@ -22,6 +22,8 @@ learns from the user's folder moves. See `MARKET_RESEARCH.md` and
   1. Write tests first → commit the **red** tests.
   2. Implement → commit with tests **green**.
   3. Refactor (easier to reason about, less code) → commit with tests **green**.
+- Style: `npm run lint:fix` before committing (oxlint + oxfmt, max 80 columns).
+  Use a list instead of a Markdown table that would be wider than that.
 - Default branch is `main`.
 - Leak protection: `git config core.hooksPath .githooks` once per clone. Never
   bypass the pre-push hook (`--no-verify`). Personal patterns go in

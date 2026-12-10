@@ -1,8 +1,8 @@
 import type { AuthVerdict, HeaderLine, Message } from '../src/domain.ts';
 
 /**
- * A test message. Give either `headers` (grouped by name) or `headerLines` (in order); the other
- * is derived, so both always describe the same headers.
+ * A test message. Give either `headers` (grouped by name) or `headerLines` (in
+ * order); the other is derived, so both always describe the same headers.
  */
 export function message(overrides: Partial<Message> = {}): Message {
   const headerLines: readonly HeaderLine[] =

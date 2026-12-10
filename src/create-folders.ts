@@ -1,7 +1,10 @@
 import type { AuditLog } from './audit.ts';
 import type { ImapMailbox } from './imap.ts';
 
-/** Creates the configured folders that don't exist yet, audits each one and returns their paths. */
+/**
+ * Creates the configured folders that don't exist yet, audits each one and
+ * returns their paths.
+ */
 export async function createMissingFolders(
   mailbox: Pick<ImapMailbox, 'createFolders'>,
   account: string,

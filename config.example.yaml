@@ -2,13 +2,14 @@
 # each account names the environment variable that holds its IMAP app password.
 
 dry_run: true # default true: decide and log, but don't move anything
-poll_interval_seconds: 300 # how often managed folders are checked for your moves
+poll_interval_seconds: 300 # how often folders are checked for your moves
 
-# Languages of your mail (ISO 639-1). Selects language-specific default rules, e.g. receipt
-# subjects. Default: [en]. Built-in: en, de, fr, it.
+# Languages of your mail (ISO 639-1). Selects language-specific default rules,
+# e.g. receipt subjects. Default: [en]. Built-in: en, de, fr, it.
 languages: [en, de]
 
-# Unauthenticated mail claiming to come from these domains goes straight to Spam.
+# Unauthenticated mail claiming to come from these domains goes straight to
+# Spam.
 protected_brands:
   - apple.com
   - paypal.com
@@ -19,8 +20,9 @@ accounts:
     port: 993 # TLS only
     username: you@example.com
     password_env: FASTMAIL_IMAP_PASSWORD
-    # Server name in your provider's Authentication-Results headers. Only those headers are trusted.
-    # Known defaults: imap.fastmail.com → messagingengine.com, imap.gmail.com → mx.google.com.
+    # Server name in your provider's Authentication-Results headers. Only those
+    # headers are trusted. Known defaults: imap.fastmail.com →
+    # messagingengine.com, imap.gmail.com → mx.google.com.
     # authserv_id: messagingengine.com
     folders: # label → IMAP folder name; every label below is required
       inbox: INBOX
