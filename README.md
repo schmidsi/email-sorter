@@ -41,18 +41,21 @@ environment, and run `node src/cli/sort.ts`.
 
 ## Common Tasks
 
-| Command                               | What it does                                                                       |
-| ------------------------------------- | ---------------------------------------------------------------------------------- |
-| `npm test`                            | Runs all tests (needs Docker)                                                      |
-| `npm run test:unit`                   | Runs the tests that don't need Docker                                              |
-| `npm run test:watch`                  | Reruns tests when files change                                                     |
-| `npm run typecheck`                   | Checks the types                                                                   |
-| `npm run dry-run`                     | Shows where the newest 20 inbox messages of every account would go. Moves nothing. |
-| `npm run dry-run:last-200`            | The same for the newest 200 (also: `dry-run:last-50`)                              |
-| `npm run create-folders`              | Creates the configured folders that are missing on the mail server                 |
-| `npm run sort-live -- --account NAME` | **Moves** the newest 20 inbox messages of one account                              |
+| Command                    | What it does                                 |
+| -------------------------- | -------------------------------------------- |
+| `npm test`                 | Runs all tests (needs Docker)                |
+| `npm run test:unit`        | Runs the tests that don't need Docker        |
+| `npm run test:watch`       | Reruns tests when files change               |
+| `npm run typecheck`        | Checks the types                             |
+| `npm run lint`             | Checks code and formatting                   |
+| `npm run lint:fix`         | Fixes lint and formatting where possible     |
+| `npm run dry-run`          | Shows where new mail would go, moves nothing |
+| `npm run dry-run:last-200` | The same for 200 messages (or `:last-50`)    |
+| `npm run create-folders`   | Creates missing folders on the mail server   |
+| `npm run sort-live`        | **Moves** mail, needs `-- --account NAME`    |
 
-Add `-- --last N` or `-- --account NAME` to narrow a run:
+The mail commands look at the newest 20 inbox messages. Change that with
+`-- --last N`, or pick one account with `-- --account NAME`:
 `npm run dry-run -- --account fastmail --last 100`.
 
 `sort-live` always moves mail, even with `dry_run: true` in `config.yaml`.
@@ -65,7 +68,11 @@ understand the code.
 How one message flows through `src/`:
 
 ```
-imap.ts (fetch) → message.ts (parse) → auth.ts (is the sender real?) → pipeline.ts + rules.ts (decide) → executor.ts (move)
+imap.ts         fetch the message
+  → message.ts  parse it
+  → auth.ts     is the sender real?
+  → pipeline.ts decide on a folder, using rules.ts
+  → executor.ts move it
 ```
 
 **Documentation**
@@ -149,8 +156,9 @@ imap.ts (fetch) → message.ts (parse) → auth.ts (is the sender real?) → pip
 - `/mise.toml` - Tool versions
 - `/tsconfig.json`, `/tsconfig.build.json` - TypeScript settings for type
   checking and for the build
+- `/.oxlintrc.json`, `/.oxfmtrc.json` - Linter and formatter settings
 - `/.gitignore` - Keeps secrets, personal rules and runtime data out of git
 - `/.githooks/pre-push` - Stops pushes containing secrets or personal data
 - `/.githooks/allowed-commit-emails` - Email addresses allowed in commits
-- `/.github/workflows/test.yml` - CI: type check and tests
+- `/.github/workflows/test.yml` - CI: type check, lint and tests
 - `/.github/workflows/leak-check.yml` - CI: scan for leaked secrets

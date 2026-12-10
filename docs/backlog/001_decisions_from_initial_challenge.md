@@ -5,15 +5,21 @@ Source: discussion of [000_initial_prompt.md](000_initial_prompt.md),
 
 ## Folders
 
-| Folder        | Meaning                                                              | Learn from moves into it? |
-| ------------- | -------------------------------------------------------------------- | ------------------------- |
-| Inbox         | Real people, actions required. **Default for unknown/unclear mail.** | yes                       |
-| Newsletter    | Newsletters, Substack, marketing                                     | yes                       |
-| Papertrail    | Receipts, invoices, confirmations; kept for reference                | yes                       |
-| Notifications | Automated mail I might want to look at                               | yes                       |
-| Ignore        | Legit senders I don't care about. Not reported as spam.              | yes                       |
-| Spam          | Phishing / impersonation. Reported to the provider.                  | yes                       |
-| Archive       | "Done". Uses the provider's `\Archive` special-use folder.           | **no** (confirms Inbox)   |
+- **Inbox**: Real people, actions required. **Default for unknown/unclear
+  mail.** Learn from moves: yes.
+- **Newsletter**: Newsletters, Substack, marketing. Learn from moves: yes.
+- **Papertrail**: Receipts, invoices, confirmations; kept for reference. Learn
+  from moves: yes.
+- **Notifications**: Automated mail I might want to look at. Learn from moves:
+  yes.
+- **Ignore**: Legit senders I don't care about. Not reported as spam. Learn from
+  moves: yes.
+- **Spam**: Phishing / impersonation. Reported to the provider. Learn from
+  moves: yes.
+- **Archive**: "Done". Uses the provider's `\Archive` special-use folder. Learn
+  from moves: **no** (confirms Inbox).
+
+Also decided:
 
 - **No Triage folder.** Inbox is the fallback when classification is unclear. A
   newsletter in the inbox costs seconds; a missed human costs a reply.
