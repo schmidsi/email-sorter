@@ -47,22 +47,38 @@ describe('default rule pack', () => {
     }
   });
 
-  test('verification and password mail stays in the inbox, even from no-reply senders', () => {
+  test('address verification and password mail stays in the inbox, even from no-reply senders', () => {
     for (const [from, subject] of [
       ['noreply@github.com', '[GitHub] Please verify your email address.'],
       ['noreply@emailverification.info', 'Final Request for email address validation'],
       ['support@registrar.com', 'Action Required: Verify your contact email address'],
       ['no-reply@app.io', 'Confirm your email address'],
-      ['no-reply@app.io', 'Email confirmation Code'],
-      ['no-reply@app.io', 'Your verification code is 123456'],
       ['no-reply@app.io', 'Reset your password'],
       ['no-reply@app.ch', 'Bitte bestätigen Sie Ihre E-Mail-Adresse'],
-      ['no-reply@app.ch', 'Ihr Bestätigungscode'],
       ['no-reply@app.ch', 'Passwort zurücksetzen'],
     ] as const) {
       expect(folderOf(message({ from, subject, headers: unsubscribe })), subject).toBe('inbox');
     }
     expect(folderOf(message({ from: 'no-reply@app.io', subject: 'Your profile was updated' }))).toBe('notifications');
+  });
+
+  test('one-time codes are notifications, whoever sends them', () => {
+    for (const [from, subject] of [
+      ['hello@getredo.com', 'One-time passcode to Cadence'],
+      ['orders@shop.com', '668160 is your code'],
+      ['noreply@shop.app', '434485 is your Shop sign-in code'],
+      ['info@ether.fi', 'Email confirmation Code'],
+      ['noreply@notifications.ens.domains', 'Your ENS email verification code'],
+      ['no-reply@id.bayut.com', 'Your verification code is 4327'],
+      ['hello@godaddy.com', "Here's your one-time sign-in code."],
+      ['login@app.io', 'Your one-time password (OTP)'],
+      ['login@app.ch', 'Ihr Bestätigungscode'],
+      ['login@app.ch', 'Dein Einmalcode für die Anmeldung'],
+    ] as const) {
+      expect(folderOf(message({ from, subject })), subject).toBe('notifications');
+    }
+    expect(folderOf(message({ from: 'hello@shop.com', subject: 'Your promo code is inside' }))).toBe('inbox');
+    expect(folderOf(message({ from: 'dev@friend.com', subject: 'Can you review my code?' }))).toBe('inbox');
   });
 
   test('Auto-Submitted mail is a notification, Auto-Submitted: no is not', () => {
