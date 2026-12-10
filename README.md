@@ -81,6 +81,7 @@ imap.ts         fetch the message
 - `/docs/` - Contains documentation and project management
 - `/docs/architecture.md` - Overview of the system architecture, including parts
   not built yet **(1)**
+- `/docs/MARKET_RESEARCH.md` - Existing tools, and why we build our own
 - `/docs/backlog/` - Decisions and planned work, numbered in the order they came
   up
 - `/docs/backlog/000_initial_prompt.md` - The original idea
@@ -91,7 +92,6 @@ imap.ts         fetch the message
 - `/docs/backlog/003_hardening.md` - Planned: security hardening
 - `/docs/backlog/004_decisions_2026-12-08.md` - Decisions from the code
   walkthrough
-- `/MARKET_RESEARCH.md` - Existing tools, and why we build our own
 - `/CLAUDE.md` - Security constraints and workflow, for AI agents and humans
 - `/LICENSE` - MIT
 

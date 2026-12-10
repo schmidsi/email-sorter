@@ -94,5 +94,5 @@ Also decided:
 
 ## Process
 
-- Market research first → `MARKET_RESEARCH.md`. Closed source is not an option.
-  Evaluate Inbox Zero as a fork / upstream-IMAP candidate.
+- Market research first → `docs/MARKET_RESEARCH.md`. Closed source is not an
+  option. Evaluate Inbox Zero as a fork / upstream-IMAP candidate.

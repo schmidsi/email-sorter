@@ -1,7 +1,7 @@
 # email-sorter
 
 Self-hosted, open-source (MIT) service that sorts incoming mail into folders and
-learns from the user's folder moves. See `MARKET_RESEARCH.md` and
+learns from the user's folder moves. See `docs/MARKET_RESEARCH.md` and
 `docs/backlog/` for context and decisions.
 
 ## Non-negotiable security constraints
