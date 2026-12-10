@@ -18,12 +18,15 @@ export interface Classified {
   readonly subject: string;
   readonly auth: AuthVerdict;
   readonly decision: Decision;
+  /** Set when the move failed. The failure is in the audit log too. */
+  readonly error?: string;
 }
 
 /**
- * Classify the newest `last` inbox messages and audit each decision. Without
- * `live` this is a dry run: the executor gets no mailbox, so nothing moves.
- * With `live`, mail is moved to its folder.
+ * Classify the newest `last` inbox messages and audit each decision; `Infinity`
+ * means the whole inbox, read in batches. Without `live` this is a dry run:
+ * the executor gets no mailbox, so nothing moves. With `live`, mail is moved
+ * to its folder; a failed move is reported and the run goes on.
  */
 export async function sortInbox(
   source: InboxSource,
@@ -34,24 +37,52 @@ export async function sortInbox(
   live?: ExecutorDeps['live'],
 ): Promise<Classified[]> {
   const results: Classified[] = [];
-  for (const raw of await newest(source, last)) {
-    const message = await parseMessage(raw.source);
-    const auth = verdictFromHeaders(message, account.authservId);
-    const decision = decide(message, auth, context);
-    const { messageId, from, subject } = message;
-    await execute(
-      { account: account.name, audit, ...(live && { live }) },
-      {
+  for await (const batch of batches(source, last)) {
+    for (const raw of batch) {
+      const message = await parseMessage(raw.source);
+      const auth = verdictFromHeaders(message, account.authservId);
+      const decision = decide(message, auth, context);
+      const { messageId, from, subject } = message;
+      const key = messageKey(message, raw.source);
+      const error = await execute(
+        { account: account.name, audit, ...(live && { live }) },
+        { uid: raw.uid, messageKey: key, messageId, from, decision },
+      ).then(
+        () => undefined,
+        (reason: unknown) =>
+          reason instanceof Error ? reason.message : String(reason),
+      );
+      results.push({
         uid: raw.uid,
-        messageKey: messageKey(message, raw.source),
         messageId,
         from,
+        subject,
+        auth,
         decision,
-      },
-    );
-    results.push({ uid: raw.uid, messageId, from, subject, auth, decision });
+        ...(error !== undefined && { error }),
+      });
+    }
   }
   return results;
+}
+
+const BATCH_SIZE = 50;
+
+/** The messages to sort, oldest first, never more than a batch in memory. */
+async function* batches(
+  source: InboxSource,
+  last: number,
+): AsyncGenerator<RawMessage[]> {
+  if (last !== Infinity) {
+    yield await newest(source, last);
+    return;
+  }
+  for (let afterUid = 0; ;) {
+    const batch = await source.fetchSince('inbox', afterUid, BATCH_SIZE);
+    if (batch.length === 0) return;
+    yield batch;
+    afterUid = batch.at(-1)!.uid;
+  }
 }
 
 /**

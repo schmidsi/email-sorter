@@ -55,7 +55,7 @@ function raw(uid: number, from: string, authResults?: string): RawMessage {
 function inbox(messages: RawMessage[], fetches: number[] = []): InboxSource {
   return {
     uidNext: async () => Math.max(0, ...messages.map((m) => m.uid)) + 1,
-    fetchSince: async (_label, afterUid, limit = Infinity) => {
+    fetchSince: async (_label, afterUid, limit) => {
       const batch = messages.filter((m) => m.uid > afterUid).slice(0, limit);
       fetches.push(batch.length);
       return batch;
