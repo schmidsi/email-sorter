@@ -97,6 +97,12 @@ describe('default rule pack', () => {
     }
   });
 
+  test('Instagram mail is a notification, even with bulk markers', () => {
+    const bulk = { ...unsubscribe, 'feedback-id': ['abc:instagram'] };
+    expect(folderOf(message({ from: 'unread-messages@mail.instagram.com', subject: 'someone messaged you.', headers: bulk }))).toBe('notifications');
+    expect(folderOf(message({ from: 'security@mail.instagram.com', headers: bulk }))).toBe('notifications');
+  });
+
   test('news and newsletter senders are newsletters', () => {
     for (const from of [
       'newsletter@news.brunchelectronik.com',
