@@ -5,8 +5,9 @@
 # matching rule in this file wins, so order matters: receipts, then codes and
 # mail that needs action, then notifications, then newsletters.
 #
-# All rules require DKIM/DMARC alignment (the default), so forged mail falls
-# through to the Inbox.
+# Rules require DKIM/DMARC alignment (the default), so forged mail falls
+# through to the Inbox. The exception: the bulk-header newsletter rules. They
+# trust no sender identity, and platforms often sign with their own domain.
 
 # Papertrail: receipts, invoices, order and payment confirmations. One rule per
 # language; config.yaml `languages:` picks which ones load. Note: \b is
@@ -117,12 +118,14 @@
     from_regex: '(^|[-._+])(news|newsletters?)([-._+][^@]*)?@'
   action: newsletter
 
-# Newsletters: List-Unsubscribe together with a bulk-mail marker.
+# Newsletters: List-Unsubscribe together with a bulk-mail marker. No alignment
+# needed: a forger gains nothing by landing in Newsletter.
 - id: default-bulk-precedence
   match:
     headers:
       list-unsubscribe: '.'
       precedence: '^(bulk|list)$'
+    require_auth: false
   action: newsletter
 
 - id: default-bulk-feedback-id
@@ -130,6 +133,7 @@
     headers:
       list-unsubscribe: '.'
       feedback-id: '.'
+    require_auth: false
   action: newsletter
 
 # Newsletters: one-click unsubscribe (RFC 8058), which mailbox providers require
@@ -139,6 +143,7 @@
     headers:
       list-unsubscribe: '.'
       list-unsubscribe-post: '.'
+    require_auth: false
   action: newsletter
 
 # Newsletters: known platforms.
