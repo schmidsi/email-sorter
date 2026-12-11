@@ -337,6 +337,27 @@ describe('default rule pack', () => {
     ).toBe('newsletter');
   });
 
+  test('bulk-mail headers make a newsletter even when the sender is unauthenticated', () => {
+    // Newsletter platforms often sign with their own domain, not the sender's.
+    // These rules trust no sender identity, so alignment adds nothing.
+    const bulk = [
+      { ...unsubscribe, precedence: ['bulk'] },
+      { ...unsubscribe, 'feedback-id': ['123:campaign:esp'] },
+      {
+        ...unsubscribe,
+        'list-unsubscribe-post': ['List-Unsubscribe=One-Click'],
+      },
+    ];
+    for (const headers of bulk)
+      expect(
+        decide(
+          message({ from: 'hello@club.ch', headers }),
+          unauthenticated,
+          context,
+        ).folder,
+      ).toBe('newsletter');
+  });
+
   test('unauthenticated mail does not match the defaults', () => {
     expect(
       decide(
