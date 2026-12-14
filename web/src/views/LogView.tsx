@@ -244,17 +244,20 @@ function Details({ row }: { row: LogRow }) {
   const { auth } = row;
   return (
     <div className="space-y-3">
-      <p className="text-xs">
-        Auth:{' '}
-        {auth ? (
-          <span className="font-mono">
-            dkim {auth.dkim ?? '-'}, spf {auth.spf ?? '-'}, dmarc{' '}
-            {auth.dmarc ?? '-'}, aligned domain {auth.aligned_domain ?? 'none'}
-          </span>
-        ) : (
-          'not recorded'
-        )}
-      </p>
+      {(auth || row.event === 'decision') && (
+        <p className="text-xs">
+          Auth:{' '}
+          {auth ? (
+            <span className="font-mono">
+              dkim {auth.dkim ?? '-'}, spf {auth.spf ?? '-'}, dmarc{' '}
+              {auth.dmarc ?? '-'}, aligned domain{' '}
+              {auth.aligned_domain ?? 'none'}
+            </span>
+          ) : (
+            'not recorded'
+          )}
+        </p>
+      )}
       <pre className="overflow-x-auto text-xs">
         {JSON.stringify(row.entry, null, 2)}
       </pre>

@@ -108,7 +108,7 @@ function RuleTable({
       <thead>
         <tr className="border-b border-current text-left">
           {COLUMNS.map((c) => (
-            <th key={c} className="py-1.5 pr-3 font-semibold">
+            <th key={c} className="py-1.5 pr-3 font-semibold first:pl-2">
               {c}
             </th>
           ))}
