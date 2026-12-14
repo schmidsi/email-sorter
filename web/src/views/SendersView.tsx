@@ -66,7 +66,7 @@ export function SendersView() {
         <>
           <table className="w-full table-fixed border-collapse text-[13px]">
             <colgroup>
-              <col className="w-64" />
+              <col className="w-56" />
               <col className="w-16" />
               <col />
               <col className="w-28" />
