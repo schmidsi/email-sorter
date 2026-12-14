@@ -109,6 +109,7 @@ describe('ImapMailbox', () => {
       'checkFolders',
       'close',
       'createFolders',
+      'fetchSent',
       'fetchSince',
       'move',
       'movesInBatches',
@@ -259,6 +260,37 @@ describe('ImapMailbox', () => {
       expect(
         await mailbox.move([message!.uid, 999_999], 'inbox', 'spam'),
       ).toEqual([message!.uid]);
+    });
+
+    test('fetchSent lists the recipients and date of each sent mail', async () => {
+      await admin.mailboxCreate('Sent').catch(() => {});
+      await admin.append(
+        'Sent',
+        [
+          `From: ${USER}`,
+          'To: Anna <Anna@Example.org>, bob@example.org',
+          'Cc: carl@example.org',
+          'Subject: Hi',
+          'Date: Tue, 08 Dec 2026 10:00:00 +0000',
+          '',
+          'Body',
+          '',
+        ].join('\r\n'),
+      );
+      const mails = await mailbox.fetchSent(0, 10);
+
+      expect(mails).toEqual([
+        {
+          uid: expect.any(Number),
+          date: new Date('2026-12-08T10:00:00Z'),
+          recipients: [
+            'anna@example.org',
+            'bob@example.org',
+            'carl@example.org',
+          ],
+        },
+      ]);
+      expect(await mailbox.fetchSent(mails[0]!.uid, 10)).toEqual([]);
     });
 
     test('a server with UIDPLUS moves in batches', () => {
