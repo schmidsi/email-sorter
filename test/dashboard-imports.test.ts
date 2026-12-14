@@ -22,7 +22,7 @@ function reachable(entry: string): {
       const specifier = (match[1] ?? match[2])!;
       if (specifier.startsWith('.'))
         todo.push(resolve(dirname(file), specifier));
-      else packages.add(specifier.replace(/^node:/, 'node:'));
+      else packages.add(specifier);
     }
   }
   return { files, packages };
