@@ -8,13 +8,25 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
   AuditLog,
   chainEntry,
   GENESIS_HASH,
   verifyChain,
 } from '../src/audit.ts';
+
+const fsSpy = vi.hoisted(() => ({ reads: [] as string[] }));
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...fs,
+    readFileSync: ((path: string, ...rest: never[]) => {
+      fsSpy.reads.push(String(path));
+      return (fs.readFileSync as (...a: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.readFileSync,
+  };
+});
 
 const decision = {
   event: 'decision',
@@ -213,5 +225,35 @@ describe('AuditLog', () => {
     const log = AuditLog.open(path, { staleMs: 60_000, timeoutMs: 50 });
     expect(() => log.append(decision)).toThrow(/lock/);
     expect(existsSync(path)).toBe(false);
+  });
+
+  test('an append does not read the whole log', () => {
+    const path = tempFile();
+    const log = AuditLog.open(path);
+    log.append({ ...decision, n: 1 });
+    fsSpy.reads.length = 0;
+    log.append({ ...decision, n: 2 });
+    expect(fsSpy.reads).not.toContain(path);
+    expect(verifyChain(readLines(path)).breaks).toEqual([]);
+  });
+
+  test('appends after an unparseable last line and keeps the chain', () => {
+    const path = tempFile();
+    const log = AuditLog.open(path);
+    log.append({ ...decision, n: 1 });
+    writeFileSync(path, `${readFileSync(path, 'utf8')}garbage\n`);
+    log.append({ ...decision, n: 2 });
+    const lines = readLines(path);
+    expect(lines).toHaveLength(3);
+    expect(verifyChain(lines).breaks.map((b) => b.line)).toEqual([2]);
+  });
+
+  test('a last line longer than the tail window still chains', () => {
+    const path = tempFile();
+    const log = AuditLog.open(path);
+    log.append({ ...decision, n: 1 });
+    log.append({ ...decision, n: 2, subject: 'x'.repeat(200_000) });
+    log.append({ ...decision, n: 3 });
+    expect(verifyChain(readLines(path)).breaks).toEqual([]);
   });
 });
