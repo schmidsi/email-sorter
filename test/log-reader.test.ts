@@ -62,9 +62,7 @@ describe('LogReader', () => {
     expect(reader.bytesRead).toBe(before);
     decision(2);
     reader.refresh();
-    const line = Buffer.byteLength(
-      lastLine(path),
-    );
+    const line = Buffer.byteLength(lastLine(path));
     expect(reader.bytesRead - before).toBe(line + 1);
   });
 
@@ -87,7 +85,7 @@ describe('LogReader', () => {
   });
 
   test('starts over when the file shrank', () => {
-    const { path, reader, decision, uids } = setup();
+    const { path, decision, uids } = setup();
     decision(1);
     decision(2);
     expect(uids()).toEqual([2, 1]);
