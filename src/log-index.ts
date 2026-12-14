@@ -183,6 +183,10 @@ export class LogIndex {
   private readonly haystacks: string[] = [];
   /** Live decisions still waiting for `moved`/`move-failed`, by account+uid. */
   private readonly open = new Map<string, number[]>();
+  /** The latest decision of each message (account + message id). */
+  private readonly latest = new Map<string, MessageRow>();
+  /** Ids of rows a later decision of the same message replaced. */
+  private readonly superseded = new Set<number>();
 
   private readonly global = emptyTally();
   private readonly runsById = new Map<string, RunState>();
@@ -353,7 +357,7 @@ export class LogIndex {
 
   ruleUsage(source: string, ruleId: string): RuleUsage {
     const used = this.usage.get(`${source}\n${ruleId}`);
-    return used === undefined
+    return used === undefined || used.matches === 0
       ? { matches: 0 }
       : { matches: used.matches, lastMatched: used.last };
   }
@@ -402,6 +406,8 @@ export class LogIndex {
     if (typeof from !== 'string' || typeof folder !== 'string') return;
     const live = entry.dry_run !== true;
     const at = String(entry.at);
+    const run =
+      typeof entry.run === 'string' ? this.runsById.get(entry.run) : undefined;
     const row: MessageRow & { status: MessageStatus } = {
       id: line,
       at,
@@ -425,17 +431,34 @@ export class LogIndex {
       const key = `${account}\n${uid}`;
       this.open.set(key, [...(this.open.get(key) ?? []), this.rows.length - 1]);
     }
-    for (const tally of this.talliesOf(row)) count(tally, row, 1);
+    const key =
+      row.messageId === undefined ? undefined : `${account}\n${row.messageId}`;
+    const previous = key === undefined ? undefined : this.latest.get(key);
+    if (key !== undefined) this.latest.set(key, row);
+    if (previous !== undefined) {
+      this.superseded.add(previous.id);
+      this.contribute(previous, -1);
+    }
+    this.contribute(row, 1);
+    if (run !== undefined) count(run.tally, row, 1);
+  }
 
-    const seen = row.date ?? at;
-    for (const scope of ['', account]) this.sender(scope, row, seen);
+  /**
+   * Adds (or removes) a message's decision to the totals that count each
+   * message once: global, account, sender and rule usage.
+   */
+  private contribute(row: MessageRow, sign: 1 | -1): void {
+    count(this.global, row, sign);
+    count(this.account(row.account).tally, row, sign);
+    const seen = row.date ?? row.at;
+    for (const scope of ['', row.account]) this.sender(scope, row, seen, sign);
     const reason = row.reason;
     if (reason?.kind === 'rule') {
       const key = `${String(reason.source)}\n${String(reason.ruleId)}`;
       const used = this.usage.get(key);
       this.usage.set(key, {
-        matches: (used?.matches ?? 0) + 1,
-        last: used === undefined || at > used.last ? at : used.last,
+        matches: (used?.matches ?? 0) + sign,
+        last: used === undefined || row.at > used.last ? row.at : used.last,
       });
     }
   }
@@ -504,7 +527,12 @@ export class LogIndex {
     this.account(account).warnings.set(warning, row);
   }
 
-  private sender(scope: string, row: MessageRow, seen: string): void {
+  private sender(
+    scope: string,
+    row: MessageRow,
+    seen: string,
+    sign: 1 | -1,
+  ): void {
     let senders = this.sendersByScope.get(scope);
     if (senders === undefined) {
       senders = new Map();
@@ -523,8 +551,8 @@ export class LogIndex {
       };
       senders.set(row.from, agg);
     }
-    agg.count++;
-    agg.folders[row.folder] = (agg.folders[row.folder] ?? 0) + 1;
+    agg.count += sign;
+    add(agg.folders, row.folder, sign);
     agg.accounts.add(row.account);
     if (seen < agg.firstSeen) agg.firstSeen = seen;
     if (seen > agg.lastSeen) agg.lastSeen = seen;
@@ -536,18 +564,23 @@ export class LogIndex {
         ruleId: ref.id,
         count: 0,
       };
-      rule.count++;
-      agg.rules.set(key, rule);
+      rule.count += sign;
+      if (rule.count === 0) agg.rules.delete(key);
+      else agg.rules.set(key, rule);
     }
   }
 
-  /** The tallies a row counts in: everything, its account, its run. */
+  /**
+   * The tallies a row counts in: its run's, and unless a later decision of the
+   * same message replaced it, its account's and the global one.
+   */
   private talliesOf(row: MessageRow): Tally[] {
     const run = row.run === undefined ? undefined : this.runsById.get(row.run);
     return [
-      this.global,
-      this.account(row.account).tally,
       ...(run === undefined ? [] : [run.tally]),
+      ...(this.superseded.has(row.id)
+        ? []
+        : [this.global, this.account(row.account).tally]),
     ];
   }
 }
