@@ -69,7 +69,7 @@ describe('toRow', () => {
         rule: 'learned-1',
       }),
     );
-    expect(row.reason).toBe('moved from inbox');
+    expect(row.reason).toBe('moved from inbox, rule learned-1');
     expect(row.rule).toEqual({ id: 'learned-1' });
   });
 
@@ -78,7 +78,7 @@ describe('toRow', () => {
       entry({ event: 'rule-deleted', file: 'manual.yaml', id: 'r9' }),
     );
     expect(row.rule).toEqual({ id: 'r9', source: 'personal/manual.yaml' });
-    expect(row.reason).toBe('manual.yaml');
+    expect(row.reason).toBe('manual.yaml: rule r9');
     expect(
       toRow(
         entry({
@@ -88,7 +88,7 @@ describe('toRow', () => {
           id: 'r9',
         }),
       ).reason,
-    ).toBe('manual.yaml (moved from learned.yaml)');
+    ).toBe('manual.yaml: rule r9 (moved from learned.yaml)');
   });
 
   it('explains failures and chain breaks', () => {
