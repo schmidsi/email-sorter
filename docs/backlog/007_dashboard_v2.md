@@ -81,13 +81,23 @@ there. Old entries lack them; the dashboard shows what exists.
   creation, warnings and tamper checks.
 - Every page refreshes itself when the data changes. Times are local.
 
-## Open questions
+## Decisions
 
-1. **Create-folders button.** Creating folders needs IMAP credentials, and the
-   dashboard deliberately has none. Options: (a) the button records a request
-   that the sorter carries out on its next run (the dashboard stays without
-   credentials); (b) the dashboard gets mailbox access, limited to CREATE of
-   configured folders. Proposal: (a). Not built in this round.
-2. **"Did I ever reply to them."** The sorter never reads the Sent folder.
-   Recording replied-to senders is the open item 4 of backlog 004 and belongs to
-   the sorter. The senders list shows it once that data exists.
+1. **Create-folders.** The dashboard keeps no mailbox access. Its button
+   (`POST /api/accounts/:account/folder-request`, no body, no content type
+   needed, Origin check still applies) records a request: the audit entry
+   `folders-requested` (`at`, `account`), then a marker file
+   `data/requests/create-folders.<account>` holding `{"account", "at"}`
+   (`--requests DIR` changes the directory). Only accounts seen in the log can
+   be requested; asking twice returns the pending request without a second
+   entry. The sorter reads the markers with `src/folder-requests.ts`
+   (`listFolderRequests`, `readFolderRequest`, `removeFolderRequest`) and, on
+   its next live run, creates the configured folders and removes the marker.
+   `GET /api/accounts` shows a pending request as `folderRequest: {at}`, and
+   `/api/version` changes when a marker appears or goes.
+2. **Replied-to senders.** The sorter records
+   `{event: 'replied', at, account, to, replied_at}` once per account and
+   address. The log index keeps the earliest reply per address (all accounts,
+   and per account). A sender row carries `replied?: {at?}` (`at` absent when
+   the date is unknown), and `GET /api/senders?replied=yes|no` filters on it. A
+   reply to an address with no sorted mail creates no sender row.
