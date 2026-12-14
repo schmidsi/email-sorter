@@ -9,6 +9,8 @@
   "rules": {
     // Helpers may live next to the code that uses them.
     "unicorn/consistent-function-scoping": "off",
+    // Side-effect imports are how Vite pulls in CSS.
+    "import/no-unassigned-import": "off",
     // Casts are fine where parsed data enters the program.
     "typescript/no-unsafe-type-assertion": "off",
     // Vitest accepts a message as second argument.
