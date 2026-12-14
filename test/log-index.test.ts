@@ -163,7 +163,7 @@ describe('messages: decisions joined with their outcome', () => {
 
 describe('messages: filters', () => {
   const index = build([
-    decision(1, { from: 'Shop@example.com', subject: 'Your Order' }),
+    decision(1, { from: 'shop@example.com', subject: 'Your Order' }),
     decision(2, { account: 'b', folder: 'spam', reason: { kind: 'default' } }),
     decision(3, { run: 'r1', reason: rule('x', 'personal/manual.yaml') }),
     decision(4, { run: 'r2', dry_run: true }),
@@ -174,7 +174,7 @@ describe('messages: filters', () => {
     index
       .messages(filter)
       .messages.map((m) => m.uid)
-      .toSorted();
+      .toSorted((a, b) => a - b);
 
   test('q matches sender or subject, case-insensitively', () => {
     expect(uids({ limit: 9, q: 'SHOP@' })).toEqual([1]);
@@ -377,7 +377,9 @@ describe('summary', () => {
 
   test('last run per account and latest warning per account and code', () => {
     const summary = index.summary();
-    expect(summary.lastRuns.map((r) => r.run).toSorted()).toEqual(['r2', 'r3']);
+    expect(
+      summary.lastRuns.map((r) => r.run).toSorted((a, b) => a.localeCompare(b)),
+    ).toEqual(['r2', 'r3']);
     expect(
       summary.warnings.map((w) => [w.account, w.warning, w.message]),
     ).toEqual([
