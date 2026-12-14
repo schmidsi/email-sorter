@@ -103,9 +103,7 @@ export class AuditLog {
   }
 
   static open(path: string, options: AuditOptions = {}): AuditLog {
-    const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
-    const lines = text.split('\n');
-    if (lines.at(-1) === '') lines.pop();
+    const { lines } = readLog(path);
     const { breaks } = verifyChain(lines);
 
     const log = new AuditLog(path, breaks, options);
@@ -129,12 +127,9 @@ export class AuditLog {
 
   append(fields: Readonly<Record<string, unknown>>): void {
     this.withLock(() => {
-      const text = existsSync(this.path) ? readFileSync(this.path, 'utf8') : '';
-      const lines = text.split('\n');
-      if (lines.at(-1) === '') lines.pop();
+      const { lines, endsCleanly } = readLog(this.path);
       const line = chainEntry(verifyChain(lines).lastHash, fields);
-      const separator = text !== '' && !text.endsWith('\n') ? '\n' : '';
-      appendFileSync(this.path, `${separator}${line}\n`, {
+      appendFileSync(this.path, `${endsCleanly ? '' : '\n'}${line}\n`, {
         flag: 'a',
         mode: 0o600,
       });
@@ -165,6 +160,14 @@ export class AuditLog {
       rmSync(lock, { force: true });
     }
   }
+}
+
+/** The log's lines, and whether the last one is complete (crash safety). */
+function readLog(path: string): { lines: string[]; endsCleanly: boolean } {
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return { lines, endsCleanly: text === '' || text.endsWith('\n') };
 }
 
 function isStale(lock: string, staleMs: number): boolean {
