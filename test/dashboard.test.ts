@@ -294,6 +294,8 @@ describe('rules API', () => {
     expect(
       (await post({ ...JSON_HEADERS, origin: 'http://evil.test' })).status,
     ).toBe(403);
+    for (const origin of ['null', 'not a url', ''])
+      expect((await post({ ...JSON_HEADERS, origin })).status).toBe(403);
     expect(
       (await post({ ...JSON_HEADERS, origin: 'http://dash.test' })).status,
     ).toBe(201);
