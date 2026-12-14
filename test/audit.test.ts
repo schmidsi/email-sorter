@@ -1,4 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -152,5 +159,59 @@ describe('AuditLog', () => {
     const lines = readLines(path);
     expect(lines).toHaveLength(4);
     expect(verifyChain(lines).breaks.map((b) => b.line)).toEqual([2]);
+  });
+
+  test('two instances on one file interleave without forking the chain', () => {
+    const path = tempFile();
+    const a = AuditLog.open(path);
+    const b = AuditLog.open(path);
+    for (let n = 0; n < 10; n++) {
+      a.append({ ...decision, who: 'a', n });
+      b.append({ ...decision, who: 'b', n });
+    }
+    expect(readLines(path)).toHaveLength(20);
+    expect(verifyChain(readLines(path)).breaks).toEqual([]);
+  });
+
+  test('two processes appending at once do not fork the chain', async () => {
+    const path = tempFile();
+    const audit = new URL('../src/audit.ts', import.meta.url).href;
+    const script = `import { AuditLog } from ${JSON.stringify(audit)};
+      const log = AuditLog.open(process.argv[1]);
+      for (let n = 0; n < 40; n++) log.append({ event: 'x', n });`;
+    const run = () =>
+      new Promise<number | null>((resolve) =>
+        spawn(process.execPath, ['--input-type=module', '-e', script, path], {
+          stdio: 'inherit',
+        }).on('exit', resolve),
+      );
+    expect(await Promise.all([run(), run(), run()])).toEqual([0, 0, 0]);
+    expect(readLines(path)).toHaveLength(120);
+    expect(verifyChain(readLines(path)).breaks).toEqual([]);
+  });
+
+  test('removes its lock file after appending', () => {
+    const path = tempFile();
+    AuditLog.open(path).append(decision);
+    expect(existsSync(`${path}.lock`)).toBe(false);
+  });
+
+  test('breaks a stale lock', () => {
+    const path = tempFile();
+    writeFileSync(`${path}.lock`, '');
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(`${path}.lock`, old, old);
+    const log = AuditLog.open(path, { staleMs: 1000 });
+    log.append(decision);
+    expect(readLines(path)).toHaveLength(1);
+    expect(existsSync(`${path}.lock`)).toBe(false);
+  });
+
+  test('gives up when a fresh lock is never released', () => {
+    const path = tempFile();
+    writeFileSync(`${path}.lock`, '');
+    const log = AuditLog.open(path, { staleMs: 60_000, timeoutMs: 50 });
+    expect(() => log.append(decision)).toThrow(/lock/);
+    expect(existsSync(path)).toBe(false);
   });
 });
