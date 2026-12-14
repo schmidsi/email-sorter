@@ -89,6 +89,31 @@ describe('reasonParts', () => {
       'The reason was not recorded.',
     ]);
   });
+
+  it('explains mail from a sender you wrote to', () => {
+    expect(
+      reasonParts(row({ reason: { kind: 'replied' } }), undefined),
+    ).toEqual([
+      'It stays in the Inbox because you have written to this sender.',
+    ]);
+  });
+
+  it('shows an unknown reason by its kind', () => {
+    expect(
+      reasonParts(row({ reason: { kind: 'llm-guess' } }), undefined),
+    ).toEqual(['Reason recorded as "llm-guess".']);
+  });
+});
+
+describe('reasonLabel', () => {
+  it('is the rule id for a rule, else the kind', () => {
+    expect(reasonLabel(row({ reason }))).toBe('r1');
+    expect(reasonLabel(row({ reason: { kind: 'replied' } }))).toBe('replied');
+    expect(reasonLabel(row({ reason: { kind: 'llm-guess' } }))).toBe(
+      'llm-guess',
+    );
+    expect(reasonLabel(row({}))).toBe('');
+  });
 });
 
 describe('outcome', () => {

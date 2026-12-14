@@ -116,4 +116,16 @@ describe('toRow', () => {
       '2 failures',
     );
   });
+
+  it('words replied and folder request events, and unknown reasons', () => {
+    expect(toRow(entry({ event: 'replied', to: 'a@example.com' })).reason).toBe(
+      'to a@example.com',
+    );
+    expect(toRow(entry({ event: 'folders-requested' })).reason).toBe(
+      'requested from the dashboard',
+    );
+    expect(
+      toRow(entry({ event: 'decision', reason: { kind: 'llm-guess' } })).reason,
+    ).toBe('llm-guess');
+  });
 });
