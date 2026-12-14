@@ -77,6 +77,18 @@ for (const account of accounts) {
       // A live run needs every folder: `npm run create-folders` creates them.
       await mailbox.checkFolders();
     }
+    if (!mailbox.movesInBatches) {
+      const message =
+        'the IMAP server lacks UIDPLUS: mail is moved one message at a time, which is much slower';
+      console.warn(`warning: ${account.name}: ${message}`);
+      audit.append({
+        event: 'warning',
+        at: new Date().toISOString(),
+        account: account.name,
+        warning: 'no-uidplus',
+        message,
+      });
+    }
     if (tracker !== undefined) {
       await startTracking(mailbox, account, tracker);
       const moves = await learnFromMoves(mailbox, account, {

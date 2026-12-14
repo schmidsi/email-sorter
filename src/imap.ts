@@ -17,6 +17,8 @@ export interface RawMessage {
 export interface ConnectOptions {
   /** Only for tests against servers with self-signed certificates. */
   readonly tls?: ConnectionOptions;
+  /** Only for tests: act as if the server lacked UIDPLUS. */
+  readonly ignoreUidPlus?: boolean;
 }
 
 /**
@@ -127,25 +129,54 @@ export class ImapMailbox {
   }
 
   /**
-   * Moves messages with one MOVE command and returns the UIDs the server
-   * reports as moved (UIDPLUS); a UID that isn't in `from` is left out. The
-   * target must be a sorting folder; Archive, Unsubscribe or any other path is
-   * refused.
+   * Whether `move` sends one MOVE for many messages. That needs UIDPLUS
+   * (RFC 4315), which reports what was moved; without it, messages move one
+   * at a time, which is much slower.
+   */
+  get movesInBatches(): boolean {
+    return (
+      this.#client.capabilities.has('UIDPLUS') && !this.#options.ignoreUidPlus
+    );
+  }
+
+  /**
+   * Moves messages and returns the UIDs that were moved; a UID that isn't in
+   * `from` is left out. The target must be a sorting folder; Archive,
+   * Unsubscribe or any other path is refused.
    */
   async move(uids: number[], from: FolderLabel, to: Folder): Promise<number[]> {
     if (!isFolder(to))
       throw new Error(`"${String(to)}" is not a target folder`);
     const lock = await this.#client.getMailboxLock(this.#path(from));
     try {
-      const result = await this.#client.messageMove(
-        uids.join(','),
-        this.#path(to),
-        { uid: true },
-      );
-      const moved = result ? result.uidMap : undefined;
-      if (moved === undefined)
-        throw new Error(`moving ${uids.length} messages to ${to} failed`);
-      return uids.filter((uid) => moved.has(uid));
+      if (this.movesInBatches) {
+        const result = await this.#client.messageMove(
+          uids.join(','),
+          this.#path(to),
+          { uid: true },
+        );
+        const moved = result ? result.uidMap : undefined;
+        if (moved === undefined)
+          throw new Error(`moving ${uids.length} messages to ${to} failed`);
+        return uids.filter((uid) => moved.has(uid));
+      }
+      // Without UIDPLUS a MOVE doesn't say what it moved, so check that each
+      // message exists, then move it alone.
+      const moved: number[] = [];
+      for (const uid of uids) {
+        const found = await this.#client.search(
+          { uid: String(uid) },
+          { uid: true },
+        );
+        if (!found || !found.includes(uid)) continue;
+        if (
+          await this.#client.messageMove(String(uid), this.#path(to), {
+            uid: true,
+          })
+        )
+          moved.push(uid);
+      }
+      return moved;
     } finally {
       lock.release();
     }
@@ -224,17 +255,15 @@ async function openClient(
 }
 
 /**
- * Throws unless the server has MOVE (RFC 6851) and UIDPLUS (RFC 4315).
- * Without MOVE, imapflow would copy, flag \Deleted and expunge. Without
- * UIDPLUS, we couldn't tell which messages a MOVE moved.
+ * Throws unless the server has MOVE (RFC 6851). Without it imapflow would
+ * copy, flag \Deleted and expunge.
  */
 export function requireCapabilities(
   capabilities: ReadonlyMap<string, unknown>,
   account: string,
 ): void {
-  for (const name of ['MOVE', 'UIDPLUS'])
-    if (!capabilities.has(name))
-      throw new Error(
-        `${account}: the IMAP server does not support the ${name} extension`,
-      );
+  if (!capabilities.has('MOVE'))
+    throw new Error(
+      `${account}: the IMAP server does not support the MOVE extension`,
+    );
 }
