@@ -840,8 +840,8 @@ describe('senders without counted messages', () => {
       }),
     ]);
     expect(names(index)).toEqual([
-      ['new@example.com', 1],
       ['old@example.com', 1],
+      ['new@example.com', 1],
     ]);
     const old = index.senders({ limit: 9, q: 'old@' }).senders[0]!;
     expect(old.folders).toEqual({ spam: 1 });

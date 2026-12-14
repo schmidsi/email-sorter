@@ -468,11 +468,13 @@ export class LogIndex {
       row.messageId === undefined ? undefined : `${account}\n${row.messageId}`;
     const previous = key === undefined ? undefined : this.latest.get(key);
     if (key !== undefined) this.latest.set(key, row);
+    // Add before removing, so a sender that stays the same keeps its
+    // first and last seen.
+    this.contribute(row, 1);
     if (previous !== undefined) {
       this.superseded.add(previous.id);
       this.contribute(previous, -1);
     }
-    this.contribute(row, 1);
     if (run !== undefined) count(run.tally, row, 1);
   }
 
@@ -603,6 +605,11 @@ export class LogIndex {
       senders.set(row.from, agg);
     }
     agg.count += sign;
+    if (agg.count === 0) {
+      // Nothing counts for this sender any more: no row until something does.
+      senders.delete(row.from);
+      return;
+    }
     add(agg.folders, row.folder, sign);
     agg.accounts.add(row.account);
     if (seen < agg.firstSeen) agg.firstSeen = seen;
