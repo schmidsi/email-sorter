@@ -580,3 +580,85 @@ describe('chain', () => {
     ]);
   });
 });
+
+describe('a message sorted several times counts once', () => {
+  const index = build([
+    {
+      event: 'run-started',
+      at: time(1),
+      run: 'r1',
+      account: 'a',
+      live: false,
+      last: 5,
+    },
+    decision(1, {
+      run: 'r1',
+      dry_run: true,
+      folder: 'newsletter',
+      reason: rule('old'),
+    }),
+    {
+      event: 'run-started',
+      at: time(2),
+      run: 'r2',
+      account: 'a',
+      live: true,
+      last: 5,
+    },
+    decision(1, { run: 'r2', folder: 'spam', reason: rule('new') }),
+    moved(1, { run: 'r2', folder: 'spam' }),
+    // Without a message id, every decision is its own message.
+    decision(2, {
+      message_id: undefined,
+      folder: 'inbox',
+      reason: { kind: 'default' },
+    }),
+    decision(2, {
+      message_id: undefined,
+      folder: 'inbox',
+      reason: { kind: 'default' },
+    }),
+  ]);
+
+  test('sender, rule, account and global counts use the latest decision', () => {
+    const [first] = index.senders({ limit: 9, q: 's1@' }).senders;
+    expect(first).toMatchObject({
+      count: 1,
+      folders: { spam: 1 },
+      rules: [{ ruleId: 'new', count: 1 }],
+    });
+    expect(index.ruleUsage('community/defaults.yaml', 'old')).toEqual({
+      matches: 0,
+    });
+    expect(index.ruleUsage('community/defaults.yaml', 'new').matches).toBe(1);
+    expect(index.accounts()[0]!.tally).toEqual({
+      total: 3,
+      folders: { spam: 1, inbox: 2 },
+      statuses: { moved: 1, kept: 2 },
+    });
+    expect(index.summary().tally.total).toBe(3);
+    expect(index.senders({ limit: 9, q: 's2@' }).senders[0]!.count).toBe(2);
+  });
+
+  test('the message list and the run tallies still count every row', () => {
+    expect(index.messages({ limit: 9 }).messages).toHaveLength(4);
+    const runs = index.runs({ limit: 9 }).runs;
+    expect(runs.map((r) => [r.run, r.tally.total])).toEqual([
+      ['r2', 1],
+      ['r1', 1],
+    ]);
+    expect(index.summary('r1').tally.statuses).toEqual({ 'dry-run': 1 });
+  });
+
+  test('first and last seen still span every sorting', () => {
+    const agg = build([
+      decision(1, { date: '2026-11-01T00:00:00.000Z', dry_run: true }),
+      decision(1, { date: '2026-12-05T00:00:00.000Z' }),
+    ]).senders({ limit: 9 }).senders[0]!;
+    expect([agg.count, agg.firstSeen, agg.lastSeen]).toEqual([
+      1,
+      '2026-11-01T00:00:00.000Z',
+      '2026-12-05T00:00:00.000Z',
+    ]);
+  });
+});
