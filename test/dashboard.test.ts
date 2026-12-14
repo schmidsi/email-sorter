@@ -452,6 +452,10 @@ describe('second round: the log index routes', () => {
     expect(summary.warnings[0]).toMatchObject({ warning: 'no-uidplus' });
     expect(summary.breaks).toEqual([]);
     expect((await json(await send('GET', '/api/summary'))).tally.total).toBe(3);
+    const other = await json(await send('GET', '/api/summary?account=zzz'));
+    expect(other.tally.total).toBe(0);
+    expect(other.warnings).toEqual([]);
+    expect(other.lastRuns).toHaveLength(1);
     const accounts = await json(await send('GET', '/api/accounts'));
     expect(accounts.accounts[0]).toMatchObject({
       account: 'a',

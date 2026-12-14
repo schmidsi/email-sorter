@@ -662,3 +662,68 @@ describe('a message sorted several times counts once', () => {
     ]);
   });
 });
+
+describe('summary for one account', () => {
+  const index = build([
+    {
+      event: 'run-started',
+      at: time(1),
+      run: 'ra',
+      account: 'a',
+      live: true,
+      last: 5,
+    },
+    decision(1, { run: 'ra' }),
+    {
+      event: 'run-started',
+      at: time(2),
+      run: 'rb',
+      account: 'b',
+      live: true,
+      last: 5,
+    },
+    decision(2, { run: 'rb', account: 'b', folder: 'spam' }),
+    decision(3, { account: 'b', folder: 'spam' }),
+    {
+      event: 'warning',
+      at: time(5),
+      account: 'a',
+      warning: 'w',
+      message: 'wa',
+    },
+    {
+      event: 'warning',
+      at: time(6),
+      account: 'b',
+      warning: 'w',
+      message: 'wb',
+    },
+  ]);
+
+  test('the tally and warnings cover only that account', () => {
+    const summary = index.summary(undefined, 'b');
+    expect(summary.tally).toEqual({
+      total: 2,
+      folders: { spam: 2 },
+      statuses: { pending: 2 },
+    });
+    expect(summary.warnings.map((w) => w.message)).toEqual(['wb']);
+    expect(index.summary(undefined, 'a').tally.total).toBe(1);
+    expect(index.summary(undefined, 'zzz').tally.total).toBe(0);
+  });
+
+  test('last runs and breaks stay unfiltered', () => {
+    const summary = index.summary(undefined, 'a');
+    expect(
+      summary.lastRuns.map((r) => r.run).toSorted((x, y) => x.localeCompare(y)),
+    ).toEqual(['ra', 'rb']);
+    expect(summary.breaks).toEqual([]);
+  });
+
+  test('with a run: that run if it belongs to the account, else empty', () => {
+    expect(index.summary('rb', 'b').tally.total).toBe(1);
+    expect(index.summary('rb', 'a').tally.total).toBe(0);
+    expect(index.summary('last', 'b').tally.total).toBe(1);
+    expect(index.summary('last', 'a').tally.total).toBe(0);
+  });
+});
