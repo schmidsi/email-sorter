@@ -222,4 +222,15 @@ describe('execute', () => {
     ]);
     expect(tracker.get('test', '<m1@example.org>')?.folder).toBe('inbox');
   });
+
+  test('audits the mail date when the message has one', async () => {
+    const { base, lines } = setup();
+    await execute(base, [
+      { ...sorted(toInbox, 1), date: '2026-12-01T08:30:00.000Z' },
+      sorted(toInbox, 2),
+    ]);
+    const [first, second] = lines();
+    expect(first).toMatchObject({ date: '2026-12-01T08:30:00.000Z' });
+    expect(second).not.toHaveProperty('date');
+  });
 });

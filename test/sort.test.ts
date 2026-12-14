@@ -36,8 +36,14 @@ const context: PipelineContext = {
   protectedBrands: [],
 };
 
-function raw(uid: number, from: string, authResults?: string): RawMessage {
+function raw(
+  uid: number,
+  from: string,
+  authResults?: string,
+  date?: string,
+): RawMessage {
   const lines = [
+    ...(date === undefined ? [] : [`Date: ${date}`]),
     ...(authResults === undefined
       ? []
       : [`Authentication-Results: ${authResults}`]),
@@ -198,5 +204,19 @@ describe('sortInbox', () => {
     expect(
       await sortInbox(inbox([]), account, context, audit().log, 10),
     ).toEqual([]);
+  });
+
+  test('audits the mail date as ISO, and leaves it out when unusable', async () => {
+    const { log, lines } = audit();
+    const dated = [
+      raw(1, 'a@example.org', undefined, 'Tue, 01 Dec 2026 09:30:00 +0100'),
+      raw(2, 'b@example.org', undefined, 'not a date'),
+      raw(3, 'c@example.org'),
+    ];
+    await sortInbox(inbox(dated), account, context, log, 3);
+    const entries = lines();
+    expect(entries[0]).toMatchObject({ date: '2026-12-01T08:30:00.000Z' });
+    expect(entries[1]).not.toHaveProperty('date');
+    expect(entries[2]).not.toHaveProperty('date');
   });
 });
