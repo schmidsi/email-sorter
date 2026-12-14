@@ -727,3 +727,69 @@ describe('summary for one account', () => {
     expect(index.summary('last', 'a').tally.total).toBe(0);
   });
 });
+
+describe('replied senders', () => {
+  const replied = (to: string, extra: Entry = {}): Entry => ({
+    event: 'replied',
+    at: time(40),
+    account: 'a',
+    to,
+    replied_at: '2026-11-20T09:00:00.000Z',
+    ...extra,
+  });
+  const index = build([
+    decision(1, { from: 'x@example.com' }),
+    decision(2, { from: 'y@example.com' }),
+    decision(3, { from: 'z@example.com', account: 'b' }),
+    replied('X@Example.com'),
+    replied('x@example.com', { account: 'b', replied_at: '2026-11-10T09:00:00.000Z' }),
+    replied('y@example.com', { replied_at: undefined }),
+    replied('ghost@example.com'),
+  ]);
+  const row = (sender: string, account?: string) =>
+    index
+      .senders({ limit: 9, q: sender, ...(account && { account }) })
+      .senders.find((s) => s.sender === sender);
+
+  test('a sender row says whether and when the owner replied', () => {
+    expect(row('x@example.com')!.replied).toEqual({
+      at: '2026-11-10T09:00:00.000Z',
+    });
+    expect(row('y@example.com')!.replied).toEqual({});
+    expect(row('z@example.com')).not.toHaveProperty('replied');
+  });
+
+  test('the per-account view uses that account only', () => {
+    expect(row('x@example.com', 'a')!.replied).toEqual({
+      at: '2026-11-20T09:00:00.000Z',
+    });
+    expect(row('z@example.com', 'b')).not.toHaveProperty('replied');
+  });
+
+  test('replied=yes|no filters, and an address with no mail makes no row', () => {
+    const names = (replied: 'yes' | 'no') =>
+      index
+        .senders({ limit: 9, replied })
+        .senders.map((s) => s.sender)
+        .toSorted((a, b) => a.localeCompare(b));
+    expect(names('yes')).toEqual(['x@example.com', 'y@example.com']);
+    expect(names('no')).toEqual(['z@example.com']);
+    expect(index.senders({ limit: 9, q: 'ghost' }).senders).toEqual([]);
+  });
+
+  test('a reply recorded before the mail still shows once the mail is sorted', () => {
+    const early = build([replied('x@example.com'), decision(1, { from: 'x@example.com' })]);
+    expect(early.senders({ limit: 9 }).senders[0]!.replied).toBeDefined();
+  });
+
+  test('an unknown date does not hide a known one', () => {
+    const mixed = build([
+      decision(1, { from: 'x@example.com' }),
+      replied('x@example.com', { replied_at: undefined }),
+      replied('x@example.com', { account: 'b' }),
+    ]);
+    expect(mixed.senders({ limit: 9 }).senders[0]!.replied).toEqual({
+      at: '2026-11-20T09:00:00.000Z',
+    });
+  });
+});

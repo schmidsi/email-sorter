@@ -1,6 +1,8 @@
 import {
   mkdirSync,
+  existsSync,
   mkdtempSync,
+  rmSync,
   readFileSync,
   utimesSync,
   writeFileSync,
@@ -24,6 +26,7 @@ function setup(
   const communityDir = join(root, 'community');
   const webDir = join(root, 'web');
   const auditPath = join(root, 'audit.jsonl');
+  const requestsDir = join(root, 'requests');
   mkdirSync(personalDir);
   mkdirSync(communityDir);
   writeFileSync(
@@ -44,6 +47,7 @@ function setup(
     personalDir,
     communityDir,
     auditPath,
+    requestsDir,
     webDir,
   });
   const send = (method: string, path: string, body?: unknown) =>
@@ -54,7 +58,7 @@ function setup(
         body: JSON.stringify(body),
       }),
     });
-  return { app, send, personalDir, auditPath, root };
+  return { app, send, personalDir, auditPath, requestsDir, root };
 }
 
 const newRule = {
@@ -562,5 +566,91 @@ describe('second round: the log index routes', () => {
     writeFileSync(manual, `${readFileSync(manual, 'utf8')}# edit\n`);
     utimesSync(manual, new Date(), new Date(Date.now() + 5000));
     expect(await version()).not.toBe(second);
+  });
+});
+
+describe('folder requests', () => {
+  const seed = (audit: AuditLog) => {
+    audit.append({
+      event: 'decision',
+      at: '2026-12-01T10:00:00.000Z',
+      dry_run: true,
+      account: 'a',
+      uid: 1,
+      from: 's@example.com',
+      folder: 'inbox',
+    });
+  };
+  const post = (app: { request: Function }, path: string, headers = {}) =>
+    app.request(path, { method: 'POST', headers }) as Promise<Response>;
+
+  test('records a marker and an audit entry, with no body and no content type', async () => {
+    const { app, requestsDir, send } = setup({ seed });
+    const res = await post(app, '/api/accounts/a/folder-request');
+    expect(res.status).toBe(200);
+    const body = await json(res);
+    expect(Object.keys(body).toSorted()).toEqual(['account', 'at']);
+    expect(body.account).toBe('a');
+    expect(readFileSync(join(requestsDir, 'create-folders.a'), 'utf8')).toBe(
+      JSON.stringify(body),
+    );
+    const log = await json(await send('GET', '/api/log?event=folders-requested'));
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0].entry).toMatchObject({ account: 'a', at: body.at });
+    expect(log.breaks).toEqual([]);
+  });
+
+  test('is idempotent: the pending request comes back, with no second audit entry', async () => {
+    const { app, send } = setup({ seed });
+    const first = await json(await post(app, '/api/accounts/a/folder-request'));
+    const second = await json(await post(app, '/api/accounts/a/folder-request'));
+    expect(second).toEqual(first);
+    const log = await json(await send('GET', '/api/log?event=folders-requested'));
+    expect(log.entries).toHaveLength(1);
+  });
+
+  test('unknown accounts are 404 and bad names 400, writing nothing', async () => {
+    const { app, requestsDir } = setup({ seed });
+    expect((await post(app, '/api/accounts/nope/folder-request')).status).toBe(404);
+    for (const name of ['..', '.', 'a%2Fb', '%2E%2E%2Fx', 'a%20b', 'a%00']) {
+      expect(
+        (await post(app, `/api/accounts/${name}/folder-request`)).status,
+      ).toBe(400);
+    }
+    expect(existsSync(requestsDir)).toBe(false);
+  });
+
+  test('the origin check still applies', async () => {
+    const { app } = setup({ seed });
+    const res = await post(app, 'http://dash.test/api/accounts/a/folder-request', {
+      origin: 'http://evil.test',
+    });
+    expect(res.status).toBe(403);
+  });
+
+  test('a failing audit append leaves no marker', async () => {
+    const { app, requestsDir, auditPath } = setup({ seed });
+    mkdirSync(`${auditPath}.lock`);
+    const original = console.error;
+    console.error = () => {};
+    const res = await post(app, '/api/accounts/a/folder-request');
+    console.error = original;
+    expect(res.status).toBe(500);
+    expect(existsSync(requestsDir)).toBe(false);
+  });
+
+  test('GET /api/accounts shows the pending request; the version changes with it', async () => {
+    const { app, send, requestsDir } = setup({ seed });
+    const version = async () => (await json(await send('GET', '/api/version'))).version;
+    const before = await version();
+    const { at } = await json(await post(app, '/api/accounts/a/folder-request'));
+    const accounts = await json(await send('GET', '/api/accounts'));
+    expect(accounts.accounts[0].folderRequest).toEqual({ at });
+    const during = await version();
+    expect(during).not.toBe(before);
+    rmSync(join(requestsDir, 'create-folders.a'));
+    expect(await version()).not.toBe(during);
+    const gone = await json(await send('GET', '/api/accounts'));
+    expect(gone.accounts[0]).not.toHaveProperty('folderRequest');
   });
 });
