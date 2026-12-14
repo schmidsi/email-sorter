@@ -227,31 +227,37 @@ describe('ImapMailbox', () => {
       }
     });
 
-    test('move moves a message between configured folders', async () => {
+    test('move moves messages between configured folders in one go', async () => {
       await admin.append('INBOX', rawMessage(4));
-      const [message] = (await mailbox.fetchSince('inbox', 0)).slice(-1);
-      await mailbox.move(message!.uid, 'inbox', 'newsletter');
+      await admin.append('INBOX', rawMessage(41));
+      const uids = (await mailbox.fetchSince('inbox', 0))
+        .slice(-2)
+        .map((m) => m.uid);
 
-      expect(await uidsIn('INBOX')).not.toContain(message!.uid);
-      expect(await uidsIn('Newsletter')).toHaveLength(1);
+      expect(await mailbox.move(uids, 'inbox', 'newsletter')).toEqual(uids);
+      expect(await uidsIn('INBOX')).not.toContain(uids[0]);
+      expect(await uidsIn('INBOX')).not.toContain(uids[1]);
+      expect(await uidsIn('Newsletter')).toHaveLength(2);
     });
 
     test('move refuses targets that are not sorting folders', async () => {
       await admin.append('INBOX', rawMessage(5));
       const [message] = (await mailbox.fetchSince('inbox', 0)).slice(-1);
       await expect(
-        mailbox.move(message!.uid, 'inbox', 'archive' as Folder),
+        mailbox.move([message!.uid], 'inbox', 'archive' as Folder),
       ).rejects.toThrow(/not a target folder/);
       await expect(
-        mailbox.move(message!.uid, 'inbox', 'Trash' as Folder),
+        mailbox.move([message!.uid], 'inbox', 'Trash' as Folder),
       ).rejects.toThrow(/not a target folder/);
       expect(await uidsIn('INBOX')).toContain(message!.uid);
     });
 
-    test('move fails loudly when the message does not exist', async () => {
-      await expect(mailbox.move(999_999, 'inbox', 'spam')).rejects.toThrow(
-        /UID 999999 not found/,
-      );
+    test('move leaves out messages that do not exist', async () => {
+      await admin.append('INBOX', rawMessage(42));
+      const [message] = (await mailbox.fetchSince('inbox', 0)).slice(-1);
+      expect(
+        await mailbox.move([message!.uid, 999_999], 'inbox', 'spam'),
+      ).toEqual([message!.uid]);
     });
 
     test('watchInbox calls back when new mail arrives', async () => {

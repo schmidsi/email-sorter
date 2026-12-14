@@ -129,18 +129,21 @@ describe('sortInbox', () => {
     const moves: unknown[] = [];
     const tracker = MoveTracker.open(':memory:');
     const mailbox = {
-      move: async (...args: unknown[]) => void moves.push(args),
+      move: async (uids: number[], from: string, to: string) => {
+        moves.push([uids, from, to]);
+        return uids;
+      },
     };
     await sortInbox(inbox(messages), account, context, log, 2, {
       mailbox,
       tracker,
     });
 
-    expect(moves).toEqual([[3, 'inbox', 'newsletter']]);
+    expect(moves).toEqual([[[3], 'inbox', 'newsletter']]);
     expect(lines().map((l) => [l.event, l.uid, l.dry_run])).toEqual([
       ['decision', 3, false],
-      ['moved', 3, undefined],
       ['decision', 4, false],
+      ['moved', 3, undefined],
     ]);
     expect(tracker.get('test', '<m3@example.org>')?.folder).toBe('newsletter');
     expect(tracker.get('test', '<m4@example.org>')?.folder).toBe('inbox');
@@ -169,9 +172,8 @@ describe('sortInbox', () => {
     ];
     const tracker = MoveTracker.open(':memory:');
     const mailbox = {
-      move: async (uid: number) => {
-        if (uid === 3) throw new Error('UID 3 not found in inbox');
-      },
+      // The server moves 5 but not 3.
+      move: async (uids: number[]) => uids.filter((uid) => uid !== 3),
     };
     const results = await sortInbox(inbox(again), account, context, log, 3, {
       mailbox,
@@ -185,9 +187,9 @@ describe('sortInbox', () => {
     ]);
     expect(lines().map((l) => [l.event, l.uid])).toEqual([
       ['decision', 3],
-      ['move-failed', 3],
       ['decision', 4],
       ['decision', 5],
+      ['move-failed', 3],
       ['moved', 5],
     ]);
   });
