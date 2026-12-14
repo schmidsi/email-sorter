@@ -9,6 +9,7 @@ import { useFetch, useFilters, usePaged } from '@/lib/hooks';
 import { authText, messageTime, outcome, reasonParts } from '@/lib/message-row';
 import type { Folder } from '../../../src/domain.ts';
 import { FOLDERS } from '@/lib/options';
+import { resolveRun } from '@/lib/run-scope';
 import { senderForm } from '@/lib/rule-draft';
 import { Link } from '@/lib/router';
 import { findRule, type RuleForm } from '@/lib/rules';
@@ -50,19 +51,26 @@ const COLUMNS = [
 export function MessagesView() {
   const { version } = useData();
   const { filters, set } = useFilters(MESSAGE_KEYS);
-  const key = toSearch(filters);
+  // "Last run" is the selected account's last run, not any account's.
+  const lastRuns = useFetch(fetchSummary, 'all', version).data?.lastRuns;
+  const run = resolveRun(filters.run, filters.account, lastRuns);
+  const noRun = run === null;
+  const { run: _, ...rest } = filters;
+  const query: Filters = run ? { ...rest, run } : rest;
   const list = usePaged(
     (limit, cursor) =>
-      fetchMessages(filters, limit, cursor).then((r) => ({
-        items: r.messages,
-        next: r.nextBefore,
-      })),
-    key,
+      noRun
+        ? Promise.resolve({ items: [], next: null })
+        : fetchMessages(query, limit, cursor).then((r) => ({
+            items: r.messages,
+            next: r.nextBefore,
+          })),
+    toSearch(query) + String(noRun),
     version,
   );
   const summary = useFetch(
-    () => fetchSummary(filters.run),
-    filters.run ?? '',
+    () => fetchSummary(run ?? undefined, filters.account),
+    `${run} ${filters.account}`,
     version,
   ).data;
   const [editing, setEditing] = useState<{ id: number; form: RuleForm } | null>(
@@ -78,7 +86,7 @@ export function MessagesView() {
       )}
       <FilterBar fields={FIELDS} filters={filters} set={set} path="/" />
       <ActiveFilters filters={filters} set={set} />
-      {summary && <Summary summary={summary} filters={filters} />}
+      {summary && !noRun && <Summary summary={summary} filters={filters} />}
       {list.error && <p role="alert">Error: {list.error}</p>}
       {list.items === null && !list.error && (
         <p className="text-muted-foreground">Loading</p>
@@ -143,7 +151,11 @@ export function MessagesView() {
             </tbody>
           </table>
           {list.items.length === 0 && (
-            <p className="text-muted-foreground">No messages.</p>
+            <p className="text-muted-foreground">
+              {noRun && lastRuns
+                ? `No runs recorded for ${filters.account}.`
+                : 'No messages.'}
+            </p>
           )}
           <LoadMore list={list} />
         </>

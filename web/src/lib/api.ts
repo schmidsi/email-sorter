@@ -64,11 +64,17 @@ export const fetchSenders = (f: Filters, limit: number, offset = 0) =>
 export const fetchLogEntry = (line: number) =>
   get<LogEntry>(`/api/log/${line}`);
 
-export const fetchRuns = () =>
-  get<RunsResponse>('/api/runs', { limit: '100' }).then((r) => r.runs);
+export const fetchRuns = (account?: string) =>
+  get<RunsResponse>('/api/runs', {
+    limit: '100',
+    ...(account && { account }),
+  }).then((r) => r.runs);
 
-export const fetchSummary = (run?: string) =>
-  get<SummaryResponse>('/api/summary', run ? { run } : {});
+export const fetchSummary = (run?: string, account?: string) =>
+  get<SummaryResponse>('/api/summary', {
+    ...(run && { run }),
+    ...(account && { account }),
+  });
 
 export const fetchAccounts = () =>
   get<AccountsResponse>('/api/accounts').then((r) => r.accounts);

@@ -37,7 +37,11 @@ interface Props {
 export function FilterBar({ fields, filters, set, path }: Props) {
   const { version } = useData();
   const accounts = useFetch(fetchAccounts, 'accounts', version).data;
-  const runs = useFetch(fetchRuns, 'runs', version).data;
+  const runs = useFetch(
+    () => fetchRuns(filters.account),
+    `runs ${filters.account ?? ''}`,
+    version,
+  ).data;
 
   const options = (field: Field): readonly Option[] => {
     if (field.kind === 'select') return field.options;

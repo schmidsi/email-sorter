@@ -30,7 +30,15 @@ const FIELDS: readonly Field[] = [
   },
 ];
 
-const COLUMNS = ['Sender', 'Mail', 'Folders', 'Last mail', 'Rules', ''];
+const COLUMNS = [
+  'Sender',
+  'Mail',
+  'Folders',
+  'First mail',
+  'Last mail',
+  'Rules',
+  '',
+];
 
 export function SendersView() {
   const { version, rules } = useData();
@@ -61,6 +69,7 @@ export function SendersView() {
               <col className="w-64" />
               <col className="w-16" />
               <col />
+              <col className="w-28" />
               <col className="w-28" />
               <col className="w-52" />
               <col className="w-24" />
@@ -93,6 +102,9 @@ export function SendersView() {
                       <td className="py-1.5 pr-3">{s.count}</td>
                       <td className="py-1.5 pr-3">
                         {top.map(([f, n]) => `${f} ${n}`).join(', ')}
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        <Time iso={s.firstSeen} />
                       </td>
                       <td className="py-1.5 pr-3">
                         <Time iso={s.lastSeen} />
