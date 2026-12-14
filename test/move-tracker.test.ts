@@ -42,6 +42,15 @@ describe('MoveTracker', () => {
     expect(tracker.get('gmail', '<m1@example.org>')).toBeUndefined();
   });
 
+  test('remembers the highest UID scanned per account and folder', () => {
+    const tracker = MoveTracker.open(':memory:');
+    expect(tracker.lastUid('fastmail', 'newsletter')).toBe(0);
+    tracker.setLastUid('fastmail', 'newsletter', 42);
+    expect(tracker.lastUid('fastmail', 'newsletter')).toBe(42);
+    expect(tracker.lastUid('fastmail', 'spam')).toBe(0);
+    expect(tracker.lastUid('gmail', 'newsletter')).toBe(0);
+  });
+
   test('placements survive a restart', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'tracker-')), 'state.sqlite');
     const first = MoveTracker.open(path);
