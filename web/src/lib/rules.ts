@@ -106,3 +106,7 @@ export function toInput(form: RuleForm): RuleInput {
     ...(language !== '' && { language }),
   };
 }
+
+/** Deep link to a rule on the rules page. */
+export const ruleHref = ({ source, id }: RuleRef & { source: string }) =>
+  `/rules?${new URLSearchParams({ source, id })}`;
