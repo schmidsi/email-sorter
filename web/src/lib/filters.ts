@@ -19,7 +19,13 @@ export const MESSAGE_KEYS = [
   'ruleSource',
   'sender',
 ] as const;
-export const SENDER_KEYS = ['q', 'account', 'folder', 'sort'] as const;
+export const SENDER_KEYS = [
+  'q',
+  'account',
+  'folder',
+  'replied',
+  'sort',
+] as const;
 
 /** The given keys of a URL query ("?rule=r1"). Empty values are no filter. */
 export function parseFilters(

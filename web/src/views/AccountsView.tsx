@@ -1,15 +1,17 @@
 import type { AccountRow, RunRow } from '../../../src/dashboard.ts';
 import { Alerts, Time } from '@/components/bits';
-import { fetchAccounts } from '@/lib/api';
+import { fetchAccounts, requestFolders } from '@/lib/api';
 import { useData } from '@/lib/data';
 import { toSearch } from '@/lib/filters';
 import { runLabel } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Link } from '@/lib/router';
 
 export function AccountsView() {
   const { version } = useData();
-  const { data, error } = useFetch(fetchAccounts, 'accounts', version);
+  const { data, error, reload } = useFetch(fetchAccounts, 'accounts', version);
   return (
     <div className="space-y-10">
       <h1 className="text-2xl font-semibold">Accounts</h1>
@@ -17,61 +19,78 @@ export function AccountsView() {
       {data?.length === 0 && (
         <p className="text-muted-foreground">No accounts in the log yet.</p>
       )}
-      {data?.map(({ account, tally, lastRun, foldersCreated, warnings }) => (
-        <section
-          key={account}
-          className="space-y-3 border-t border-foreground pt-3"
-        >
-          <h2 className="text-lg font-semibold">
-            <Link
-              href={`/${toSearch({ account })}`}
-              className="no-underline hover:underline"
-            >
-              {account}
-            </Link>
-          </h2>
-          <dl className="grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Messages</dt>
-            <dd>
-              {tally.total}
-              {tally.total > 0 && ': '}
-              {Object.entries(tally.folders).map(([folder, count], i) => (
-                <span key={folder}>
-                  {i > 0 && ', '}
-                  <Link href={`/${toSearch({ account, folder })}`}>
-                    {folder} {count}
-                  </Link>
-                </span>
-              ))}
-              {(tally.statuses.failed ?? 0) > 0 && (
-                <>
-                  {'. '}
-                  <Link
-                    href={`/${toSearch({ account, status: 'failed' })}`}
-                    className="font-semibold text-destructive"
-                  >
-                    {tally.statuses.failed} failed
-                  </Link>
-                </>
-              )}
-            </dd>
-            <dt className="text-muted-foreground">Last run</dt>
-            <dd>{lastRun ? <LastRun run={lastRun} /> : 'none recorded'}</dd>
-            <dt className="text-muted-foreground">Folders created</dt>
-            <dd>
-              {foldersCreated.length === 0
-                ? 'none recorded'
-                : foldersCreated.map((f, i) => (
-                    <span key={f.folder + f.at}>
-                      {i > 0 && ', '}
-                      {f.folder} (<Time iso={f.at} />)
-                    </span>
-                  ))}
-            </dd>
-          </dl>
-          <Warnings warnings={warnings} />
-        </section>
-      ))}
+      {data?.map(
+        ({
+          account,
+          tally,
+          lastRun,
+          foldersCreated,
+          warnings,
+          folderRequest,
+        }) => (
+          <section
+            key={account}
+            className="space-y-3 border-t border-foreground pt-3"
+          >
+            <h2 className="text-lg font-semibold">
+              <Link
+                href={`/${toSearch({ account })}`}
+                className="no-underline hover:underline"
+              >
+                {account}
+              </Link>
+            </h2>
+            <dl className="grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Messages</dt>
+              <dd>
+                {tally.total}
+                {tally.total > 0 && ': '}
+                {Object.entries(tally.folders).map(([folder, count], i) => (
+                  <span key={folder}>
+                    {i > 0 && ', '}
+                    <Link href={`/${toSearch({ account, folder })}`}>
+                      {folder} {count}
+                    </Link>
+                  </span>
+                ))}
+                {(tally.statuses.failed ?? 0) > 0 && (
+                  <>
+                    {'. '}
+                    <Link
+                      href={`/${toSearch({ account, status: 'failed' })}`}
+                      className="font-semibold text-destructive"
+                    >
+                      {tally.statuses.failed} failed
+                    </Link>
+                  </>
+                )}
+              </dd>
+              <dt className="text-muted-foreground">Last run</dt>
+              <dd>{lastRun ? <LastRun run={lastRun} /> : 'none recorded'}</dd>
+              <dt className="text-muted-foreground">Missing folders</dt>
+              <dd>
+                <FolderRequestControl
+                  account={account}
+                  pending={folderRequest?.at}
+                  reload={reload}
+                />
+              </dd>
+              <dt className="text-muted-foreground">Folders created</dt>
+              <dd>
+                {foldersCreated.length === 0
+                  ? 'none recorded'
+                  : foldersCreated.map((f, i) => (
+                      <span key={f.folder + f.at}>
+                        {i > 0 && ', '}
+                        {f.folder} (<Time iso={f.at} />)
+                      </span>
+                    ))}
+              </dd>
+            </dl>
+            <Warnings warnings={warnings} />
+          </section>
+        ),
+      )}
     </div>
   );
 }
@@ -93,6 +112,40 @@ function Warnings({ warnings }: { warnings: AccountRow['warnings'] }) {
   return (
     <div className="space-y-2">
       <Alerts breaks={[]} warnings={warnings} />
+    </div>
+  );
+}
+
+/** Asks the sorter to create the account's folders. The dashboard cannot. */
+function FolderRequestControl({
+  account,
+  pending,
+  reload,
+}: {
+  account: string;
+  pending: string | undefined;
+  reload: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  if (pending !== undefined)
+    return (
+      <>
+        Requested <Time iso={pending} />: the folders are created on the next
+        live sort run.
+      </>
+    );
+  const request = () =>
+    requestFolders(account).then(reload, (e: Error) => setError(e.message));
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <Button variant="outline" size="sm" onClick={request}>
+        Create missing folders
+      </Button>
+      <span className="text-xs text-muted-foreground">
+        The dashboard has no mailbox access. The sorter creates the folders on
+        its next live run.
+      </span>
+      {error && <span role="alert">Error: {error}</span>}
     </div>
   );
 }

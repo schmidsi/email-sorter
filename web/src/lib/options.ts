@@ -19,4 +19,9 @@ export const EVENTS = [
   'rule-created',
   'rule-updated',
   'rule-deleted',
+  'replied',
+  'folders-requested',
+  'run-started',
+  'run-finished',
+  'warning',
 ] as const;

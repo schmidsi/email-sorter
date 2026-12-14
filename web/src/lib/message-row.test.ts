@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageRow, RuleView } from '../../../src/dashboard.ts';
-import { authText, messageTime, outcome, reasonParts } from './message-row.ts';
+import {
+  authText,
+  messageTime,
+  outcome,
+  reasonLabel,
+  reasonParts,
+} from './message-row.ts';
 
 const row = (fields: Partial<MessageRow>): MessageRow => ({
   id: 5,

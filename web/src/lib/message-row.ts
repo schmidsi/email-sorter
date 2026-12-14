@@ -37,6 +37,8 @@ export function reasonParts(
     }
     case 'default':
       return ['No rule matched, so it went to the default folder.'];
+    case 'replied':
+      return ['It stays in the Inbox because you have written to this sender.'];
     case 'forged-brand':
       return [
         `It claims to come from ${str(reason.brand)} but did not pass authentication.`,
@@ -49,9 +51,17 @@ export function reasonParts(
       return [
         `The display name uses the brand ${str(reason.brand)}, but the sender is not ${str(reason.brand)}.`,
       ];
-    default:
+    case undefined:
       return ['The reason was not recorded.'];
+    default:
+      return [`Reason recorded as "${str(reason?.kind)}".`];
   }
+}
+
+/** The reason in a table cell: the rule id, else the kind. */
+export function reasonLabel({ reason }: MessageRow): string {
+  if (reason === undefined) return '';
+  return str(reason.kind === 'rule' ? reason.ruleId : reason.kind);
 }
 
 export function outcome(row: MessageRow): string {

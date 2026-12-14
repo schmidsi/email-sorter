@@ -1,6 +1,7 @@
 import type {
   AccountsResponse,
   ErrorResponse,
+  FolderRequest,
   LogEntry,
   LogResponse,
   MessagesResponse,
@@ -78,6 +79,13 @@ export const fetchSummary = (run?: string, account?: string) =>
 
 export const fetchAccounts = () =>
   get<AccountsResponse>('/api/accounts').then((r) => r.accounts);
+
+/** Asks the sorter to create the account's missing folders on its next run. */
+export const requestFolders = (account: string) =>
+  request<FolderRequest>(
+    'POST',
+    `/api/accounts/${encodeURIComponent(account)}/folder-request`,
+  );
 
 export const fetchVersion = () =>
   get<VersionResponse>('/api/version').then((r) => r.version);
