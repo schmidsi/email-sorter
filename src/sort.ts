@@ -46,7 +46,15 @@ export async function sortInbox(
       const key = messageKey(message, raw.source);
       const error = await execute(
         { account: account.name, audit, ...(live && { live }) },
-        { uid: raw.uid, messageKey: key, messageId, from, decision },
+        {
+          uid: raw.uid,
+          messageKey: key,
+          messageId,
+          from,
+          subject,
+          auth,
+          decision,
+        },
       ).then(
         () => undefined,
         (reason: unknown) =>

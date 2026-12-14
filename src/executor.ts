@@ -1,5 +1,5 @@
 import type { AuditLog } from './audit.ts';
-import type { Decision } from './domain.ts';
+import type { AuthVerdict, Decision } from './domain.ts';
 import type { ImapMailbox } from './imap.ts';
 import type { MoveTracker } from './move-tracker.ts';
 
@@ -9,6 +9,8 @@ export interface Sorted {
   readonly messageKey: string;
   readonly messageId: string;
   readonly from: string;
+  readonly subject: string;
+  readonly auth: AuthVerdict;
   readonly decision: Decision;
 }
 
@@ -32,7 +34,7 @@ export interface ExecutorDeps {
  */
 export async function execute(deps: ExecutorDeps, item: Sorted): Promise<void> {
   const { account, audit, live, now = () => new Date() } = deps;
-  const { uid, messageKey, messageId, from, decision } = item;
+  const { uid, messageKey, messageId, from, subject, auth, decision } = item;
   const { folder } = decision;
   const entry = { account, uid, message_id: messageId, folder };
 
@@ -44,6 +46,13 @@ export async function execute(deps: ExecutorDeps, item: Sorted): Promise<void> {
     uid,
     message_id: messageId,
     from,
+    subject,
+    auth: {
+      dkim: auth.dkim,
+      spf: auth.spf,
+      dmarc: auth.dmarc,
+      aligned_domain: auth.alignedDomain,
+    },
     folder,
     reason: decision.reason,
   });
