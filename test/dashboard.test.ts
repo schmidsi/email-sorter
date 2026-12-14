@@ -5,6 +5,9 @@ import { describe, expect, test } from 'vitest';
 import { AuditLog } from '../src/audit.ts';
 import { createDashboard } from '../src/dashboard.ts';
 
+/** The parsed JSON body, loosely typed: the tests assert its shape. */
+const json = (res: Response): Promise<any> => res.json();
+
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 function setup(
@@ -89,7 +92,7 @@ describe('GET /api/log', () => {
   const get = async (query = '', options = { seed }) => {
     const { send } = setup(options);
     const res = await send('GET', `/api/log${query}`);
-    return { res, body: await res.json() };
+    return { res, body: await json(res) };
   };
   const ns = (body: { entries: { entry: { n: number } }[] }) =>
     body.entries.map((e) => e.entry.n);
@@ -109,13 +112,13 @@ describe('GET /api/log', () => {
     expect(ns(first)).toEqual([5, 4]);
     expect(first.nextBefore).toBe(4);
     const { send } = setup({ seed });
-    const second = await (
-      await send('GET', `/api/log?limit=2&before=${first.nextBefore}`)
-    ).json();
+    const second = await json(
+      await send('GET', `/api/log?limit=2&before=${first.nextBefore}`),
+    );
     expect(ns(second)).toEqual([3, 2]);
-    const last = await (
-      await send('GET', `/api/log?limit=2&before=${second.nextBefore}`)
-    ).json();
+    const last = await json(
+      await send('GET', `/api/log?limit=2&before=${second.nextBefore}`),
+    );
     expect(ns(last)).toEqual([1]);
     expect(last.nextBefore).toBeNull();
   });
@@ -141,13 +144,13 @@ describe('GET /api/log', () => {
       auditPath,
       readFileSync(auditPath, 'utf8').replace('"n":2', '"n":9'),
     );
-    const body = await (await send('GET', '/api/log?event=moved')).json();
+    const body = await json(await send('GET', '/api/log?event=moved'));
     expect(body.breaks.map((b: { line: number }) => b.line)).toEqual([2, 3]);
   });
 
   test('an absent log is empty', async () => {
     const { send } = setup();
-    expect(await (await send('GET', '/api/log')).json()).toEqual({
+    expect(await json(await send('GET', '/api/log'))).toEqual({
       entries: [],
       nextBefore: null,
       breaks: [],
@@ -166,7 +169,7 @@ describe('rules API', () => {
     const { send } = setup();
     const res = await send('GET', '/api/rules');
     expect(res.status).toBe(200);
-    const { rules } = await res.json();
+    const { rules } = await json(res);
     expect(
       rules.map((r: { source: string; id: string }) => [r.source, r.id]),
     ).toEqual([
@@ -181,7 +184,7 @@ describe('rules API', () => {
     const { send, personalDir } = setup();
     const res = await send('POST', '/api/rules', newRule);
     expect(res.status).toBe(201);
-    expect(await res.json()).toMatchObject({
+    expect(await json(res)).toMatchObject({
       file: 'manual.yaml',
       id: 'r-new',
       requireAuth: true,
@@ -199,7 +202,7 @@ describe('rules API', () => {
       action: 'ignore',
     });
     await send('DELETE', '/api/rules/manual.yaml/r-new');
-    const body = await (await send('GET', '/api/log')).json();
+    const body = await json(await send('GET', '/api/log'));
     expect(
       body.entries.map((e: { entry: { event: string } }) => e.entry.event),
     ).toEqual(['rule-deleted', 'rule-updated', 'rule-created']);
@@ -213,13 +216,11 @@ describe('rules API', () => {
       id: 'm1',
     });
     expect(put.status).toBe(200);
-    expect(await put.json()).toMatchObject({ id: 'm1', action: 'newsletter' });
+    expect(await json(put)).toMatchObject({ id: 'm1', action: 'newsletter' });
     expect((await send('DELETE', '/api/rules/manual.yaml/m1')).status).toBe(
       200,
     );
-    expect((await (await send('GET', '/api/rules')).json()).rules).toHaveLength(
-      1,
-    );
+    expect((await json(await send('GET', '/api/rules'))).rules).toHaveLength(1);
   });
 
   test('ids with odd characters survive the URL', async () => {
@@ -240,7 +241,7 @@ describe('rules API', () => {
     ]) {
       const res = await send('POST', '/api/rules', body);
       expect(res.status).toBe(400);
-      expect(typeof (await res.json()).error).toBe('string');
+      expect(typeof (await json(res)).error).toBe('string');
     }
     const broken = await setup().app.request('/api/rules', {
       method: 'POST',
@@ -260,7 +261,7 @@ describe('rules API', () => {
     ] as const) {
       const res = await send(method, path, newRule);
       expect(res.status).toBe(404);
-      expect(typeof (await res.json()).error).toBe('string');
+      expect(typeof (await json(res)).error).toBe('string');
     }
   });
 
@@ -302,7 +303,7 @@ describe('rules API', () => {
     const { send } = setup({ webDir: true });
     const res = await send('GET', '/api/nope');
     expect(res.status).toBe(404);
-    expect(await res.json()).toHaveProperty('error');
+    expect(await json(res)).toHaveProperty('error');
   });
 });
 
