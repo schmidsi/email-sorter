@@ -5,7 +5,11 @@ import { describe, expect, test } from 'vitest';
 import { AuditLog } from '../src/audit.ts';
 import type { AccountConfig } from '../src/config.ts';
 import type { FolderLabel, RawMessage } from '../src/imap.ts';
-import { learnFromMoves, type FolderSource } from '../src/learn.ts';
+import {
+  learnFromMoves,
+  startTracking,
+  type FolderSource,
+} from '../src/learn.ts';
 import { MoveTracker } from '../src/move-tracker.ts';
 import { parseRules } from '../src/rules.ts';
 
@@ -206,5 +210,20 @@ describe('learnFromMoves', () => {
       ['user-move', 'spam', undefined],
       ['user-move', 'archive', undefined],
     ]);
+  });
+});
+
+describe('startTracking', () => {
+  test('a folder seen for the first time is scanned from its end', async () => {
+    const { deps } = setup();
+    deps.tracker.setLastUid('test', 'spam', 7);
+    const uidNext = async (label: FolderLabel) =>
+      label === 'archive' ? 68_660 : 101;
+
+    await startTracking({ uidNext }, account, deps.tracker);
+
+    expect(deps.tracker.lastUid('test', 'archive')).toBe(68_659);
+    expect(deps.tracker.lastUid('test', 'newsletter')).toBe(100);
+    expect(deps.tracker.lastUid('test', 'spam')).toBe(7);
   });
 });
