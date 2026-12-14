@@ -76,7 +76,7 @@ export function createDashboard(deps: DashboardDeps): Hono {
       const origin = c.req.header('origin');
       if (
         origin !== undefined &&
-        new URL(origin).host !== new URL(c.req.url).host
+        originHost(origin) !== new URL(c.req.url).host
       )
         return c.json<ErrorResponse>({ error: 'cross-origin request' }, 403);
       if (
@@ -142,6 +142,11 @@ export function createDashboard(deps: DashboardDeps): Hono {
     );
   }
   return app;
+}
+
+/** The host of an Origin header, or undefined if it is not a URL ("null"). */
+function originHost(origin: string): string | undefined {
+  return URL.canParse(origin) ? new URL(origin).host : undefined;
 }
 
 async function body(req: { json(): Promise<unknown> }): Promise<RuleInput> {
