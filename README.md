@@ -79,6 +79,14 @@ Unsubscribe) teach nothing, nor does mail that failed DMARC (it may be forged).
 On the first run, folders are tracked from their current end, so only moves made
 after that run count.
 
+**People you wrote to.** `sort-live` also reads your Sent folder (recipients and
+dates only). Mail from anyone you have written to goes to the Inbox, unless one
+of your own rules says otherwise.
+
+**Folder requests.** The dashboard can't touch your mailbox. Its "create
+folders" button leaves a request that the next `sort-live` for that account
+carries out.
+
 ## Software Architecture
 
 The numbers are the suggested reading path: start at **(1)** and follow them to

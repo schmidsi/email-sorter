@@ -39,11 +39,14 @@
 
 - **ImapMailbox** (IO): The only IMAP adapter. Exposes `checkFolders`,
   `createFolders` (missing configured folders only), `fetchSince` (BODY.PEEK, no
-  `\Seen`), `move(uid, from, to)` and `watchInbox` (IDLE on its own connection).
+  `\Seen`), `fetchSent` (envelopes of the Sent folder, found by its `\Sent`
+  flag), `move(uids, from, to)` and `watchInbox` (IDLE on its own connection).
   **No** `delete`, `rename`, `append`, `expunge` or flag changes. `move` rejects
   anything but sorting folders. Connecting refuses servers without the MOVE
   extension, because the client library would otherwise copy, flag `\Deleted`
-  and expunge. A capability test pins this surface.
+  and expunge. With UIDPLUS, one MOVE carries a whole batch; without it,
+  messages move one at a time and the run warns. A capability test pins this
+  surface.
 - **Watcher** (IO): Per account: IDLE on INBOX for new mail. Polls managed
   folders every N minutes to detect user moves: with CONDSTORE/MODSEQ (cheap
   "what changed" queries) where the server supports it, otherwise by comparing
@@ -66,10 +69,11 @@
   rules → display-name checks (a protected brand's address or name in the
   display name → Spam; any other address → Spam only if the sender is
   unauthenticated, since platforms send as "Studio info@studio.ch via
-  Eversports") → remaining personal rules → community rules, including the
-  built-in `rules/community/defaults.yaml` → default Inbox. Every decision
-  carries a `reason`. There is no LLM step (backlog 006): what no rule covers
-  stays in the Inbox, where one move teaches a rule.
+  Eversports") → remaining personal rules → people the user wrote to (Inbox,
+  unless the mail failed DMARC) → community rules, including the built-in
+  `rules/community/defaults.yaml` → default Inbox. Every decision carries a
+  `reason`. There is no LLM step (backlog 006): what no rule covers stays in the
+  Inbox, where one move teaches a rule.
 - **Learner** (pure): `(UserMove, Message, AuthVerdict) → RuleChange?`. Encodes
   the "no rule if" exceptions: auth failed, target is Archive, bulk cleanup of
   old mail, mixed sender (needs a narrower key).
