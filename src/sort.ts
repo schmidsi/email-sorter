@@ -2,7 +2,7 @@ import { verdictFromHeaders } from './auth.ts';
 import type { AuditLog } from './audit.ts';
 import type { AccountConfig } from './config.ts';
 import type { AuthVerdict, Decision } from './domain.ts';
-import { execute, type ExecutorDeps } from './executor.ts';
+import { execute, type ExecutorDeps, type Sorted } from './executor.ts';
 import type { ImapMailbox, RawMessage } from './imap.ts';
 import { parseMessage } from './message.ts';
 import { messageKey } from './move-tracker.ts';
@@ -38,37 +38,28 @@ export async function sortInbox(
 ): Promise<Classified[]> {
   const results: Classified[] = [];
   for await (const batch of batches(source, last)) {
+    const sorted: Sorted[] = [];
     for (const raw of batch) {
       const message = await parseMessage(raw.source);
       const auth = verdictFromHeaders(message, account.authservId);
-      const decision = decide(message, auth, context);
       const { messageId, from, subject } = message;
-      const key = messageKey(message, raw.source);
-      const error = await execute(
-        { account: account.name, audit, ...(live && { live }) },
-        {
-          uid: raw.uid,
-          messageKey: key,
-          messageId,
-          from,
-          subject,
-          auth,
-          decision,
-        },
-      ).then(
-        () => undefined,
-        (reason: unknown) =>
-          reason instanceof Error ? reason.message : String(reason),
-      );
-      results.push({
+      sorted.push({
         uid: raw.uid,
+        messageKey: messageKey(message, raw.source),
         messageId,
         from,
         subject,
         auth,
-        decision,
-        ...(error !== undefined && { error }),
+        decision: decide(message, auth, context),
       });
+    }
+    const errors = await execute(
+      { account: account.name, audit, ...(live && { live }) },
+      sorted,
+    );
+    for (const { messageKey: _, ...item } of sorted) {
+      const error = errors.get(item.uid);
+      results.push({ ...item, ...(error !== undefined && { error }) });
     }
   }
   return results;

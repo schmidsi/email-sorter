@@ -127,27 +127,25 @@ export class ImapMailbox {
   }
 
   /**
-   * Moves one message. The target must be a sorting folder; Archive,
-   * Unsubscribe or any other path is refused.
+   * Moves messages with one MOVE command and returns the UIDs the server
+   * reports as moved (UIDPLUS); a UID that isn't in `from` is left out. The
+   * target must be a sorting folder; Archive, Unsubscribe or any other path is
+   * refused.
    */
-  async move(uid: number, from: FolderLabel, to: Folder): Promise<void> {
+  async move(uids: number[], from: FolderLabel, to: Folder): Promise<number[]> {
     if (!isFolder(to))
       throw new Error(`"${String(to)}" is not a target folder`);
     const lock = await this.#client.getMailboxLock(this.#path(from));
     try {
-      const found = await this.#client.search(
-        { uid: String(uid) },
-        { uid: true },
-      );
-      if (!found || !found.includes(uid))
-        throw new Error(`UID ${uid} not found in ${from}`);
       const result = await this.#client.messageMove(
-        String(uid),
+        uids.join(','),
         this.#path(to),
         { uid: true },
       );
-      if (!result)
-        throw new Error(`moving UID ${uid} from ${from} to ${to} failed`);
+      const moved = result ? result.uidMap : undefined;
+      if (moved === undefined)
+        throw new Error(`moving ${uids.length} messages to ${to} failed`);
+      return uids.filter((uid) => moved.has(uid));
     } finally {
       lock.release();
     }
@@ -217,7 +215,7 @@ async function openClient(
   );
   await client.connect();
   try {
-    requireMove(client.capabilities, account.name);
+    requireCapabilities(client.capabilities, account.name);
   } catch (error) {
     await client.logout();
     throw error;
@@ -226,15 +224,17 @@ async function openClient(
 }
 
 /**
- * Throws unless the server has MOVE (RFC 6851). Without it imapflow would copy,
- * flag \Deleted and expunge.
+ * Throws unless the server has MOVE (RFC 6851) and UIDPLUS (RFC 4315).
+ * Without MOVE, imapflow would copy, flag \Deleted and expunge. Without
+ * UIDPLUS, we couldn't tell which messages a MOVE moved.
  */
-export function requireMove(
+export function requireCapabilities(
   capabilities: ReadonlyMap<string, unknown>,
   account: string,
 ): void {
-  if (!capabilities.has('MOVE'))
-    throw new Error(
-      `${account}: the IMAP server does not support the MOVE extension`,
-    );
+  for (const name of ['MOVE', 'UIDPLUS'])
+    if (!capabilities.has(name))
+      throw new Error(
+        `${account}: the IMAP server does not support the ${name} extension`,
+      );
 }

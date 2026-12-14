@@ -217,8 +217,8 @@ describe('execute', () => {
     expect(lines().map((l) => [l.event, l.uid])).toEqual([
       ['decision', 1],
       ['decision', 2],
-      ['moved', 2],
       ['move-failed', 1],
+      ['moved', 2],
     ]);
     expect(tracker.get('test', '<m1@example.org>')?.folder).toBe('inbox');
   });
