@@ -3,7 +3,8 @@
 // Classifies the newest N inbox messages (default 20), or with --all the whole
 // inbox in batches, and prints the decisions. A dry run
 // moves nothing and covers every account. A live run moves mail to its folder
-// and must name one account.
+// and must name one account. It first learns from the moves you made since
+// the last run (rules/personal/learned.yaml), so they apply right away.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -11,6 +12,7 @@ import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
 import { sortInbox } from '../sort.ts';
 import { ImapMailbox } from '../imap.ts';
+import { learnFromMoves } from '../learn.ts';
 import { MoveTracker } from '../move-tracker.ts';
 import { parseRules, selectLanguages, type Rule } from '../rules.ts';
 
@@ -41,7 +43,7 @@ function loadRules(dir: string, source: string): Rule[] {
     );
 }
 
-const context = {
+const loadContext = () => ({
   personalRules: selectLanguages(
     loadRules('rules/personal', 'personal'),
     config.languages,
@@ -51,7 +53,7 @@ const context = {
     config.languages,
   ),
   protectedBrands: config.protectedBrands,
-};
+});
 
 mkdirSync('data', { recursive: true, mode: 0o700 });
 const audit = AuditLog.open('data/audit.jsonl');
@@ -85,10 +87,22 @@ for (const account of accounts) {
       // A live run needs every folder: `npm run create-folders` creates them.
       await mailbox.checkFolders();
     }
+    if (tracker !== undefined) {
+      const moves = await learnFromMoves(mailbox, account, {
+        tracker,
+        audit,
+        rulesPath: 'rules/personal/learned.yaml',
+      });
+      console.log(`\n${account.name}: ${moves.length} moves by you`);
+      for (const m of moves)
+        console.log(
+          `${m.fromFolder} → ${m.folder}: ${m.from}${m.rule ? ' (rule learned)' : ''}`,
+        );
+    }
     const results = await sortInbox(
       mailbox,
       account,
-      context,
+      loadContext(),
       audit,
       last,
       tracker && { mailbox, tracker },
