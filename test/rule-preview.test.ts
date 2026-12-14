@@ -89,7 +89,8 @@ describe('previewRule', () => {
   });
 
   test('rows without an auth verdict are skipped when the draft requires auth', () => {
-    const old = [row(1, { auth: undefined } as Partial<MessageRow>)];
+    const { auth: _, ...noAuth } = row(1);
+    const old = [noAuth];
     const strict = previewRule(old, draft({ from_domain: 'example.com' }));
     expect(strict).toMatchObject({ matches: 0, skippedNoAuth: 1 });
     expect(
@@ -147,7 +148,7 @@ describe('previewRule', () => {
 
   test('a draft without an id is fine', () => {
     const { id: _, ...noId } = draft({ from_domain: 'example.com' });
-    expect(previewRule(rows, noId as RuleInput).matches).toBe(4);
+    expect(previewRule(rows, noId as RuleInput).matches).toBe(3);
   });
 
   test('writes nothing and does not change the rows', () => {

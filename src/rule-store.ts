@@ -12,6 +12,7 @@ import {
   isSeq,
   parse,
   parseDocument,
+  stringify,
   type Document,
   type YAMLMap,
   type YAMLSeq,
@@ -241,6 +242,24 @@ interface OpenFile {
   readonly path: string;
   readonly doc: Document;
   readonly seq: YAMLSeq;
+}
+
+/**
+ * Validates a rule that is not stored (a draft) with the sorter's parser. An id
+ * is not required.
+ */
+export function parseDraft(input: RuleInput): Rule {
+  const entry = toEntry(input);
+  try {
+    return parseRules(
+      stringify([{ ...entry, id: entry.id ?? 'draft' }]),
+      'draft',
+    )[0]!;
+  } catch (error) {
+    if (error instanceof RuleParseError)
+      throw new RuleStoreError('invalid', error.message);
+    throw error;
+  }
 }
 
 /** The YAML shape of a rule. The parser validates it, not this. */
