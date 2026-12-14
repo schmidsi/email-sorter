@@ -62,6 +62,13 @@ web UI with hot reload: open <http://localhost:5173>. It listens on localhost
 only and has no login. It shows the audit log and edits your personal rules; it
 has no access to the mailbox.
 
+In development the page also shows the [Agentation](https://agentation.dev)
+feedback toolbar: click an element and write what should change. `npm run dev`
+starts its local server on port 4747, and `.mcp.json` gives a Claude Code
+session in this repo the tools to read those notes. The notes include the text
+of what you clicked (so real senders and subjects) and stay on your machine. The
+built dashboard does not load the toolbar.
+
 The mail commands look at the newest 20 inbox messages. Change that with
 `-- --last N`, take the whole inbox with `-- --all` (read in batches of 50), or
 pick one account with `-- --account NAME`:
