@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 
 export const GENESIS_HASH = '0'.repeat(64);
 
@@ -59,43 +67,48 @@ export function verifyChain(lines: readonly string[]): ChainResult {
   return { lastHash: prev, breaks };
 }
 
+export interface AuditOptions {
+  /** A lock file older than this is left over from a crashed writer. */
+  readonly staleMs?: number;
+  /** How long `append` waits for the lock before it throws. */
+  readonly timeoutMs?: number;
+}
+
 /**
  * Append-only audit log file. Only ever appends (O_APPEND), so it works with
  * `chattr +a` on the host. Opening verifies the whole chain. Each break not yet
  * recorded gets a `chain-break` entry, so tampering or a crash mid-write stays
  * visible without stopping the service.
+ *
+ * Several processes (the sorter, the dashboard) may append to one file. Each
+ * append holds a lock file (`<log>.lock`, created exclusively) and reads the
+ * last hash from the file under it, so the chain never forks.
  */
 export class AuditLog {
   /** Every break found when the log was opened. */
   readonly breaks: readonly ChainBreak[];
   private readonly path: string;
-  private lastHash: string;
-  private needsNewline: boolean;
+  private readonly staleMs: number;
+  private readonly timeoutMs: number;
 
   private constructor(
     path: string,
-    lastHash: string,
     breaks: readonly ChainBreak[],
-    needsNewline: boolean,
+    { staleMs = 10_000, timeoutMs = 5_000 }: AuditOptions,
   ) {
     this.path = path;
-    this.lastHash = lastHash;
     this.breaks = breaks;
-    this.needsNewline = needsNewline;
+    this.staleMs = staleMs;
+    this.timeoutMs = timeoutMs;
   }
 
-  static open(path: string): AuditLog {
+  static open(path: string, options: AuditOptions = {}): AuditLog {
     const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
     const lines = text.split('\n');
     if (lines.at(-1) === '') lines.pop();
-    const { lastHash, breaks } = verifyChain(lines);
+    const { breaks } = verifyChain(lines);
 
-    const log = new AuditLog(
-      path,
-      lastHash,
-      breaks,
-      text !== '' && !text.endsWith('\n'),
-    );
+    const log = new AuditLog(path, breaks, options);
     const recorded = new Set(
       lines
         .map(parseJson)
@@ -115,13 +128,50 @@ export class AuditLog {
   }
 
   append(fields: Readonly<Record<string, unknown>>): void {
-    const line = chainEntry(this.lastHash, fields);
-    appendFileSync(this.path, `${this.needsNewline ? '\n' : ''}${line}\n`, {
-      flag: 'a',
-      mode: 0o600,
+    this.withLock(() => {
+      const text = existsSync(this.path) ? readFileSync(this.path, 'utf8') : '';
+      const lines = text.split('\n');
+      if (lines.at(-1) === '') lines.pop();
+      const line = chainEntry(verifyChain(lines).lastHash, fields);
+      const separator = text !== '' && !text.endsWith('\n') ? '\n' : '';
+      appendFileSync(this.path, `${separator}${line}\n`, {
+        flag: 'a',
+        mode: 0o600,
+      });
     });
-    this.needsNewline = false;
-    this.lastHash = JSON.parse(line).hash;
+  }
+
+  private withLock(action: () => void): void {
+    const lock = `${this.path}.lock`;
+    const deadline = Date.now() + this.timeoutMs;
+    for (;;) {
+      try {
+        closeSync(openSync(lock, 'wx', 0o600));
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        if (isStale(lock, this.staleMs)) {
+          rmSync(lock, { force: true });
+          continue;
+        }
+        if (Date.now() > deadline)
+          throw new Error(`audit log is locked: ${lock}`, { cause: error });
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+      }
+    }
+    try {
+      action();
+    } finally {
+      rmSync(lock, { force: true });
+    }
+  }
+}
+
+function isStale(lock: string, staleMs: number): boolean {
+  try {
+    return Date.now() - statSync(lock).mtimeMs > staleMs;
+  } catch {
+    return false; // released meanwhile: just try again
   }
 }
 
