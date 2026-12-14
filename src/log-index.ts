@@ -298,19 +298,32 @@ export class LogIndex {
     return { runs: found.entries, nextBefore: found.nextBefore };
   }
 
-  /** Counts for one run ("last" works) or for everything. */
-  summary(run?: string): SummaryResponse {
-    const runId = this.resolveRun(run);
-    const state = runId === undefined ? undefined : this.runsById.get(runId);
-    const lastRuns = [...this.accountsByName.values()]
-      .flatMap((a) => (a.lastRun === undefined ? [] : [a.lastRun]))
-      .map((id) => runRow(this.runsById.get(id)!));
+  /**
+   * Counts for one run ("last" works) or for everything, optionally for one
+   * account. With both, the run's tally if the run belongs to the account,
+   * else an empty one. Warnings follow the account; `lastRuns` and `breaks`
+   * never depend on it.
+   */
+  summary(run?: string, account?: string): SummaryResponse {
+    const state =
+      run === undefined ? undefined : this.runsById.get(this.resolveRun(run)!);
+    const tally =
+      run !== undefined
+        ? state !== undefined &&
+          (account === undefined || state.row.account === account)
+          ? state.tally
+          : emptyTally()
+        : account === undefined
+          ? this.global
+          : (this.accountsByName.get(account)?.tally ?? emptyTally());
     return {
-      tally: run === undefined ? this.global : (state?.tally ?? emptyTally()),
-      lastRuns,
-      warnings: [...this.latestWarnings.values()].toSorted(
-        (a, b) => b.line - a.line,
-      ),
+      tally,
+      lastRuns: [...this.accountsByName.values()]
+        .flatMap((a) => (a.lastRun === undefined ? [] : [a.lastRun]))
+        .map((id) => runRow(this.runsById.get(id)!)),
+      warnings: [...this.latestWarnings.values()]
+        .filter((w) => account === undefined || w.account === account)
+        .toSorted((a, b) => b.line - a.line),
       breaks: this.breaks,
     };
   }

@@ -196,7 +196,9 @@ export function createDashboard(deps: DashboardDeps): Hono {
   });
 
   app.get('/api/summary', (c) =>
-    c.json<SummaryResponse>(reader.refresh().summary(c.req.query('run'))),
+    c.json<SummaryResponse>(
+      reader.refresh().summary(c.req.query('run'), c.req.query('account')),
+    ),
   );
 
   app.get('/api/senders', (c) => {
