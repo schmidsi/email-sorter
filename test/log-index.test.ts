@@ -799,3 +799,52 @@ describe('replied senders', () => {
     });
   });
 });
+
+describe('senders without counted messages', () => {
+  const names = (index: LogIndex, account?: string) =>
+    index
+      .senders({ limit: 9, ...(account && { account }) })
+      .senders.map((s) => [s.sender, s.count]);
+
+  test('a sender whose only message now has another sender is not listed', () => {
+    const index = build([
+      decision(1, {
+        from: 'old@example.com',
+        message_id: '<same@example.com>',
+      }),
+      decision(2, {
+        from: 'new@example.com',
+        message_id: '<same@example.com>',
+      }),
+    ]);
+    expect(names(index)).toEqual([['new@example.com', 1]]);
+    expect(names(index, 'a')).toEqual([['new@example.com', 1]]);
+    const agg = index.senders({ limit: 9, folder: 'newsletter' }).senders;
+    expect(agg.map((s) => s.sender)).toEqual(['new@example.com']);
+  });
+
+  test('it comes back, with clean counts, when a decision counts for it again', () => {
+    const index = build([
+      decision(1, {
+        from: 'old@example.com',
+        message_id: '<same@example.com>',
+      }),
+      decision(2, {
+        from: 'new@example.com',
+        message_id: '<same@example.com>',
+      }),
+      decision(3, {
+        from: 'old@example.com',
+        folder: 'spam',
+        reason: { kind: 'default' },
+      }),
+    ]);
+    expect(names(index)).toEqual([
+      ['new@example.com', 1],
+      ['old@example.com', 1],
+    ]);
+    const old = index.senders({ limit: 9, q: 'old@' }).senders[0]!;
+    expect(old.folders).toEqual({ spam: 1 });
+    expect(old.rules).toEqual([]);
+  });
+});
