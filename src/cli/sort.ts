@@ -12,7 +12,7 @@ import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
 import { sortInbox } from '../sort.ts';
 import { ImapMailbox } from '../imap.ts';
-import { learnFromMoves } from '../learn.ts';
+import { learnFromMoves, startTracking } from '../learn.ts';
 import { MoveTracker } from '../move-tracker.ts';
 import { parseRules, selectLanguages, type Rule } from '../rules.ts';
 
@@ -88,6 +88,7 @@ for (const account of accounts) {
       await mailbox.checkFolders();
     }
     if (tracker !== undefined) {
+      await startTracking(mailbox, account, tracker);
       const moves = await learnFromMoves(mailbox, account, {
         tracker,
         audit,

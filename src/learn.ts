@@ -40,6 +40,25 @@ export interface UserMove {
 const BATCH_SIZE = 50;
 
 /**
+ * A folder never scanned before is tracked from its current end: only moves
+ * made from now on count, so a big archive isn't downloaded on the first run.
+ */
+export async function startTracking(
+  source: Pick<ImapMailbox, 'uidNext'>,
+  account: AccountConfig,
+  tracker: MoveTracker,
+): Promise<void> {
+  for (const folder of Object.keys(account.folders) as FolderLabel[]) {
+    if (tracker.lastUid(account.name, folder) === 0)
+      tracker.setLastUid(
+        account.name,
+        folder,
+        (await source.uidNext(folder)) - 1,
+      );
+  }
+}
+
+/**
  * Scans every configured folder for mail that arrived since the last scan. A
  * message the tracker last saw in another folder was moved by the user: the
  * move is audited and, where it teaches something, saved as a rule. Mail never
