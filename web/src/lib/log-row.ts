@@ -67,12 +67,16 @@ function reasonText(event: string, entry: Fields): string {
     return `line ${str(entry.broken_line)}: ${str(entry.error)}`;
   if (event === 'move-failed' && entry.error !== undefined)
     return str(entry.error);
-  if (event === 'user-move') return `moved from ${str(entry.from_folder)}`;
+  if (event === 'user-move') {
+    const moved = `moved from ${str(entry.from_folder)}`;
+    return entry.rule === undefined
+      ? moved
+      : `${moved}, rule ${str(entry.rule)}`;
+  }
   if (event.startsWith('rule-')) {
+    const text = `${str(entry.file)}: rule ${str(entry.id)}`;
     const from = entry.from_file;
-    return from === undefined
-      ? str(entry.file)
-      : `${str(entry.file)} (moved from ${str(from)})`;
+    return from === undefined ? text : `${text} (moved from ${str(from)})`;
   }
   if (!isRecord(entry.reason)) return '';
   const { kind, ruleId, brand, address } = entry.reason;
