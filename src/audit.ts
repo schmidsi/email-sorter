@@ -3,8 +3,10 @@ import {
   appendFileSync,
   closeSync,
   existsSync,
+  fstatSync,
   openSync,
   readFileSync,
+  readSync,
   rmSync,
   statSync,
 } from 'node:fs';
@@ -127,8 +129,8 @@ export class AuditLog {
 
   append(fields: Readonly<Record<string, unknown>>): void {
     this.withLock(() => {
-      const { lines, endsCleanly } = readLog(this.path);
-      const line = chainEntry(verifyChain(lines).lastHash, fields);
+      const { lastHash, endsCleanly } = tailState(this.path);
+      const line = chainEntry(lastHash, fields);
       appendFileSync(this.path, `${endsCleanly ? '' : '\n'}${line}\n`, {
         flag: 'a',
         mode: 0o600,
@@ -168,6 +170,44 @@ function readLog(path: string): { lines: string[]; endsCleanly: boolean } {
   const lines = text.split('\n');
   if (lines.at(-1) === '') lines.pop();
   return { lines, endsCleanly: text === '' || text.endsWith('\n') };
+}
+
+const TAIL_BYTES = 64 * 1024;
+
+/**
+ * The hash to link the next entry to, and whether the file ends in a newline.
+ * Reads only the end of the file; falls back to verifying the whole log when
+ * its last line is not a complete, intact entry.
+ */
+function tailState(path: string): { lastHash: string; endsCleanly: boolean } {
+  if (!existsSync(path)) return { lastHash: GENESIS_HASH, endsCleanly: true };
+  const fd = openSync(path, 'r');
+  let tail: string;
+  let whole: boolean;
+  try {
+    const size = fstatSync(fd).size;
+    const length = Math.min(size, TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    readSync(fd, buffer, 0, length, size - length);
+    tail = buffer.toString('utf8');
+    whole = size <= TAIL_BYTES;
+  } finally {
+    closeSync(fd);
+  }
+  if (tail === '') return { lastHash: GENESIS_HASH, endsCleanly: true };
+  if (tail.endsWith('\n')) {
+    const lines = tail.slice(0, -1).split('\n');
+    const last = lines.at(-1)!;
+    // The first line of a partial tail may be cut off.
+    if (whole || lines.length > 1) {
+      const entry = parseJson(last);
+      const { hash, ...rest } = entry ?? {};
+      if (typeof hash === 'string' && hash === sha256(JSON.stringify(rest)))
+        return { lastHash: hash, endsCleanly: true };
+    }
+  }
+  const { lines, endsCleanly } = readLog(path);
+  return { lastHash: verifyChain(lines).lastHash, endsCleanly };
 }
 
 function isStale(lock: string, staleMs: number): boolean {

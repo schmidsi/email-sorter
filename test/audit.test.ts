@@ -22,7 +22,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return {
     ...fs,
     readFileSync: ((path: string, ...rest: never[]) => {
-      fsSpy.reads.push(String(path));
+      fsSpy.reads.push(path);
       return (fs.readFileSync as (...a: unknown[]) => unknown)(path, ...rest);
     }) as typeof fs.readFileSync,
   };
