@@ -363,3 +363,33 @@ describe('audit chain', () => {
     expect(verifyChain(lines).breaks).toEqual([]);
   });
 });
+
+describe('audit before write', () => {
+  test('a failing audit append leaves the rule files untouched', () => {
+    const { store, read, personalDir, auditPath } = setup({
+      manual: MANUAL,
+      learned: LEARNED,
+    });
+    const failing = new RuleStore({
+      personalDir,
+      communityDir: personalDir,
+      audit: {
+        append: () => {
+          throw new Error('audit is locked');
+        },
+      } as unknown as AuditLog,
+    });
+    const before = [read('manual.yaml'), read('learned.yaml')];
+    const changes = [
+      () => failing.create(input),
+      () => failing.update('manual.yaml', 'bank', { ...input, id: 'bank' }),
+      () => failing.update('learned.yaml', 'learned-shop', input),
+      () => failing.delete('manual.yaml', 'bank'),
+    ];
+    for (const change of changes) expect(change).toThrow('audit is locked');
+    expect([read('manual.yaml'), read('learned.yaml')]).toEqual(before);
+    expect(existsSync(`${personalDir}/manual.yaml.tmp`)).toBe(false);
+    expect(store.list().length).toBeGreaterThan(0);
+    expect(existsSync(auditPath)).toBe(false);
+  });
+});
