@@ -178,7 +178,10 @@ Docker.
 3. **Acting:** Executor with `move`, MoveTracker, Docker image, Coolify
    deployment.
 4. **Learning:** detect user moves, Learner, RuleStore with git, bootstrap from
-   existing folders.
+   existing folders. Done: moves are detected at the start of each live run
+   (per-folder UID high-water mark, starting at the folder's end) and become
+   sender rules in `rules/personal/learned.yaml`. Open: polling while the
+   service runs, git commits of learned rules, bootstrap, mixed senders.
 5. **LLM:** Classifier interface + Anthropic implementation, eval script on real
    samples.
 6. **Unsubscribe:** queue + in-process worker.

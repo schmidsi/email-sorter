@@ -3,8 +3,8 @@
 Self-hosted service that sorts incoming mail into folders. It cannot send or
 delete mail.
 
-**Status:** sorting by rules works, run by hand from the command line. Watching
-the inbox, learning from your moves, and the LLM classifier are planned (see the
+**Status:** sorting by rules and learning from your moves work, run by hand from
+the command line. Watching the inbox and the LLM classifier are planned (see the
 milestones in [docs/architecture.md](docs/architecture.md)).
 
 ## Quick Start
@@ -60,6 +60,14 @@ pick one account with `-- --account NAME`:
 `npm run dry-run -- --account fastmail --last 100`.
 
 `sort-live` always moves mail, even with `dry_run: true` in `config.yaml`.
+
+**Learning from your moves.** Before sorting, `sort-live` looks for mail you
+moved since the last run. Moving one message from a sender into a folder files
+all their mail there from then on: the rule lands in
+`rules/personal/learned.yaml`, which you can edit. Moves to Archive teach
+nothing, nor does mail that failed DMARC (it may be forged). On the first run,
+folders are tracked from their current end, so only moves made after that run
+count.
 
 ## Software Architecture
 
@@ -128,6 +136,8 @@ imap.ts         fetch the message
   cannot delete or send **(11)**
 - `/src/move-tracker.ts` - Remembers in SQLite where we put each message, to
   recognize your moves later **(12)**
+- `/src/learn.ts` - Finds the messages you moved and saves what they teach
+- `/src/learner.ts` - Turns one of your moves into a sender rule (pure)
 - `/src/audit.ts` - Tamper-evident log of every action **(13)**
 - `/src/config.ts` - Parses and validates `config.yaml`
 - `/src/create-folders.ts` - Creates missing folders and logs them
