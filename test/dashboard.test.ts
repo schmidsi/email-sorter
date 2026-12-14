@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -327,5 +333,230 @@ describe('static files', () => {
   test('serves nothing when the web directory is absent', async () => {
     const { send } = setup();
     expect((await send('GET', '/')).status).toBe(404);
+  });
+});
+
+describe('second round: the log index routes', () => {
+  const rule = (ruleId: string, source = 'community/defaults.yaml') => ({
+    kind: 'rule',
+    ruleId,
+    source,
+  });
+  const dec = (uid: number, extra: Record<string, unknown> = {}) => ({
+    event: 'decision',
+    at: `2026-12-01T10:00:${String(uid).padStart(2, '0')}.000Z`,
+    dry_run: false,
+    account: 'a',
+    uid,
+    message_id: `<m${uid}@example.com>`,
+    from: `s${uid}@example.com`,
+    subject: `Subject ${uid}`,
+    folder: 'newsletter',
+    reason: rule('c1'),
+    ...extra,
+  });
+  const seed = (audit: AuditLog) => {
+    audit.append({
+      event: 'run-started',
+      at: '2026-12-01T10:00:00.000Z',
+      run: 'r1',
+      account: 'a',
+      live: true,
+      last: 5,
+    });
+    audit.append(dec(1, { run: 'r1' }));
+    audit.append(
+      dec(2, { run: 'r1', folder: 'inbox', reason: { kind: 'default' } }),
+    );
+    audit.append({
+      event: 'moved',
+      at: '2026-12-01T10:01:00.000Z',
+      run: 'r1',
+      account: 'a',
+      uid: 1,
+      message_id: '<m1@example.com>',
+      folder: 'newsletter',
+    });
+    audit.append({
+      event: 'run-finished',
+      at: '2026-12-01T10:02:00.000Z',
+      run: 'r1',
+      account: 'a',
+      live: true,
+      counts: { newsletter: 1, inbox: 1 },
+      failures: 0,
+    });
+    audit.append({
+      event: 'warning',
+      at: '2026-12-01T10:03:00.000Z',
+      account: 'a',
+      warning: 'no-uidplus',
+      message: 'slow',
+    });
+    audit.append(dec(3, { dry_run: true, from: 's1@example.com' }));
+  };
+
+  test('GET /api/messages joins outcomes, filters and pages', async () => {
+    const { send } = setup({ seed });
+    const all = await json(await send('GET', '/api/messages'));
+    expect(
+      all.messages.map((m: { uid: number; status: string }) => [
+        m.uid,
+        m.status,
+      ]),
+    ).toEqual([
+      [3, 'dry-run'],
+      [2, 'kept'],
+      [1, 'moved'],
+    ]);
+    expect(all.nextBefore).toBeNull();
+    const q = await json(await send('GET', '/api/messages?q=S1@&status=moved'));
+    expect(q.messages.map((m: { uid: number }) => m.uid)).toEqual([1]);
+    const run = await json(await send('GET', '/api/messages?run=last'));
+    expect(run.messages).toHaveLength(2);
+    const rules = await json(
+      await send(
+        'GET',
+        '/api/messages?rule=c1&ruleSource=community%2Fdefaults.yaml&limit=1',
+      ),
+    );
+    expect(rules.messages.map((m: { uid: number }) => m.uid)).toEqual([3]);
+    expect(rules.nextBefore).toBe(rules.messages[0].id);
+  });
+
+  test('bad parameters are 400', async () => {
+    const { send } = setup({ seed });
+    for (const query of [
+      '/api/messages?limit=0',
+      '/api/messages?before=x',
+      '/api/messages?status=nope',
+      '/api/runs?limit=0',
+      '/api/senders?sort=nope',
+      '/api/senders?offset=-1',
+      '/api/senders?limit=0',
+    ])
+      expect((await send('GET', query)).status).toBe(400);
+  });
+
+  test('GET /api/runs, /api/summary, /api/accounts', async () => {
+    const { send } = setup({ seed });
+    const runs = await json(await send('GET', '/api/runs'));
+    expect(runs.runs).toHaveLength(1);
+    expect(runs.runs[0]).toMatchObject({
+      run: 'r1',
+      running: false,
+      tally: { total: 2, statuses: { moved: 1, kept: 1 } },
+    });
+    const summary = await json(await send('GET', '/api/summary?run=r1'));
+    expect(summary.tally.total).toBe(2);
+    expect(summary.warnings[0]).toMatchObject({ warning: 'no-uidplus' });
+    expect(summary.breaks).toEqual([]);
+    expect((await json(await send('GET', '/api/summary'))).tally.total).toBe(3);
+    const accounts = await json(await send('GET', '/api/accounts'));
+    expect(accounts.accounts[0]).toMatchObject({
+      account: 'a',
+      lastRun: { run: 'r1' },
+    });
+  });
+
+  test('GET /api/senders', async () => {
+    const { send } = setup({ seed });
+    const body = await json(
+      await send('GET', '/api/senders?sort=last&limit=2'),
+    );
+    expect(body.senders.map((s: { sender: string }) => s.sender)).toEqual([
+      's1@example.com',
+      's2@example.com',
+    ]);
+    expect(body.senders[0]).toMatchObject({ count: 2 });
+    expect(body.nextOffset).toBeNull();
+    const inbox = await json(await send('GET', '/api/senders?folder=inbox'));
+    expect(inbox.senders.map((s: { sender: string }) => s.sender)).toEqual([
+      's2@example.com',
+    ]);
+  });
+
+  test('GET /api/log gains the run and ruleSource filters and stays compatible', async () => {
+    const { send } = setup({ seed });
+    const body = await json(
+      await send('GET', '/api/log?run=r1&event=decision'),
+    );
+    expect(body.entries.map((e: { line: number }) => e.line)).toEqual([3, 2]);
+    expect(body).toHaveProperty('nextBefore');
+    expect(body).toHaveProperty('breaks');
+    const byRule = await json(await send('GET', '/api/log?rule=c1'));
+    expect(byRule.entries).toHaveLength(2);
+    const none = await json(
+      await send('GET', '/api/log?rule=c1&ruleSource=personal%2Fmanual.yaml'),
+    );
+    expect(none.entries).toEqual([]);
+  });
+
+  test('GET /api/log/:line returns one raw entry', async () => {
+    const { send } = setup({ seed });
+    const one = await json(await send('GET', '/api/log/2'));
+    expect(one).toMatchObject({
+      line: 2,
+      entry: { event: 'decision', uid: 1 },
+    });
+    expect((await send('GET', '/api/log/999')).status).toBe(404);
+    expect((await send('GET', '/api/log/x')).status).toBe(400);
+  });
+
+  test('GET /api/rules adds matches and lastMatched', async () => {
+    const { send } = setup({ seed });
+    const { rules } = await json(await send('GET', '/api/rules'));
+    const c1 = rules.find((r: { id: string }) => r.id === 'c1');
+    expect(c1).toMatchObject({
+      matches: 3,
+      lastMatched: '2026-12-01T10:00:03.000Z',
+    });
+    expect(rules.find((r: { id: string }) => r.id === 'm1').matches).toBe(0);
+  });
+
+  test('new entries show up without a restart', async () => {
+    const { send, auditPath } = setup({ seed });
+    expect((await json(await send('GET', '/api/summary'))).tally.total).toBe(3);
+    AuditLog.open(auditPath).append(dec(4));
+    expect((await json(await send('GET', '/api/summary'))).tally.total).toBe(4);
+  });
+
+  test('POST /api/rules/preview counts matches and writes nothing', async () => {
+    const { send, personalDir } = setup({ seed });
+    const before = readFileSync(join(personalDir, 'manual.yaml'), 'utf8');
+    const res = await send('POST', '/api/rules/preview', {
+      match: { from_domain: 'example.com', list_id: 'x.example.com' },
+      requireAuth: false,
+      action: 'ignore',
+    });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({
+      matches: 3,
+      considered: 3,
+      ignored: ['list_id'],
+      evaluable: true,
+    });
+    expect(readFileSync(join(personalDir, 'manual.yaml'), 'utf8')).toBe(before);
+    const bad = await send('POST', '/api/rules/preview', {
+      match: {},
+      action: 'ignore',
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  test('GET /api/version changes with the log and with rule files', async () => {
+    const { send, auditPath, personalDir } = setup({ seed });
+    const version = async () =>
+      (await json(await send('GET', '/api/version'))).version;
+    const first = await version();
+    expect(typeof first).toBe('string');
+    expect(await version()).toBe(first);
+    AuditLog.open(auditPath).append({ event: 'x' });
+    const second = await version();
+    expect(second).not.toBe(first);
+    const manual = join(personalDir, 'manual.yaml');
+    writeFileSync(manual, `${readFileSync(manual, 'utf8')}# edit\n`);
+    utimesSync(manual, new Date(), new Date(Date.now() + 5000));
+    expect(await version()).not.toBe(second);
   });
 });
