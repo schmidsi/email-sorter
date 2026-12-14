@@ -8,7 +8,9 @@ learns from the user's folder moves. See `docs/MARKET_RESEARCH.md` and
 
 - The service must never be able to send email. No SMTP code, no reply/forward
   features.
-- The LLM gets no tools. It returns one label from a fixed enum.
+- No LLM in the sorter. Mail is sorted by rules and header heuristics only; the
+  fallback is the Inbox. A separate system may propose rules (backlog 006), but
+  it never moves mail.
 - Mailbox actions are limited to MOVE between configured folders and CREATE of
   missing configured folders. Never delete, rename, append, expunge or change
   flags.

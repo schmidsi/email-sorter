@@ -1,7 +1,8 @@
-# Proposal: no LLM in the sorter
+# Decision: no LLM in the sorter
 
-Status: proposed by Simon on 2026-12-14, not yet decided. Until then
-`CLAUDE.md`, `README.md` and `docs/architecture.md` still describe the LLM step.
+Status: decided by Simon on 2026-12-15. `CLAUDE.md`, `README.md` and
+`docs/architecture.md` are updated. The classifier was never built, so no code
+changes.
 
 ## Where the LLM came from
 
@@ -16,7 +17,7 @@ In the local audit log, rules decided 5794 of 10142 decisions (57%). The other
 4348 fell through to the Inbox, which is the safe default and where one move
 teaches a rule.
 
-## Proposal
+## What we do
 
 - The sorter stays deterministic: rules and header heuristics, then Inbox.
 - A separate, optional system may use an LLM to look at what stays unsorted and

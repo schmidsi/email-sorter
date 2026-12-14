@@ -4,7 +4,7 @@
 
 1. **Capabilities, not promises.** Security properties come from what the code
    _can_ do: no SMTP library, a mailbox interface with only `fetch` and `move`,
-   an LLM call without tools.
+   no LLM in the path that moves mail.
 2. **Pure core, thin shell.** Classification, learning and rule matching are
    pure functions (`Message → Decision`) and easy to test first. IO lives in
    small adapters at the edges.
@@ -23,10 +23,8 @@
 │   ├──► MoveTracker ──► Learner (pure) ──► RuleStore       │
 │   │    (SQLite)                           (rules.yaml)    │
 │   ▼                                                       │
-│ Pipeline (pure)        auth → rules → headers → LLM       │
+│ Pipeline (pure)        auth → rules → headers             │
 │   │                    → default Inbox                    │
-│   ├──► Classifier ────────────────────────────────────────┼──► Anthropic API
-│   │    (label enum, no tools)                             │
 │   ▼                                                       │
 │ Executor               allowlisted folders only           │
 │   ├──► ImapMailbox.move()                                 │
@@ -69,14 +67,9 @@
   display name → Spam; any other address → Spam only if the sender is
   unauthenticated, since platforms send as "Studio info@studio.ch via
   Eversports") → remaining personal rules → community rules, including the
-  built-in `rules/community/defaults.yaml` → LLM → default Inbox. Every decision
-  carries a `reason`.
-- **Classifier** (IO): Interface `classify(ClassifierInput) → {label, reason}`
-  so models are swappable (Anthropic, local model, decision model, ...). First
-  implementation: Anthropic API, `claude-haiku-5-5`, model id from config.
-  Input: selected headers + truncated plain-text body, marked as untrusted data.
-  Output: structured output constrained to the label enum. No tools, no
-  follow-up turns.
+  built-in `rules/community/defaults.yaml` → default Inbox. Every decision
+  carries a `reason`. There is no LLM step (backlog 006): what no rule covers
+  stays in the Inbox, where one move teaches a rule.
 - **Learner** (pure): `(UserMove, Message, AuthVerdict) → RuleChange?`. Encodes
   the "no rule if" exceptions: auth failed, target is Archive, bulk cleanup of
   old mail, mixed sender (needs a narrower key).
@@ -126,10 +119,10 @@ case-insensitive.
 - Image: multi-stage build → distroless, non-root, read-only root filesystem,
   one `/data` volume.
 - Config: `config.yaml` (accounts, folder mapping, dry-run, poll interval,
-  languages) plus secrets via env (IMAP app passwords, `ANTHROPIC_API_KEY`).
-- Egress: only the IMAP hosts, `api.anthropic.com`, and DNS. The unsubscribe
-  worker needs arbitrary HTTPS. That is accepted for the MVP; hardening moves it
-  into its own container (backlog 003).
+  languages) plus secrets via env (IMAP app passwords).
+- Egress: only the IMAP hosts and DNS. The unsubscribe worker needs arbitrary
+  HTTPS. That is accepted for the MVP; hardening moves it into its own container
+  (backlog 003).
 - Coolify: a single Docker Compose service.
 
 ## Rollout features
@@ -149,20 +142,18 @@ case-insensitive.
   (CONDSTORE), including MOVE and IDLE.
 - Fixtures: anonymized real headers from Fastmail and Gmail (auth results,
   List-*, Feedback-ID).
-- LLM: classifier tests with a fake; separate opt-in eval script against real
-  mail samples.
 
 ## Stack
 
-TypeScript on Node (LTS), `imapflow`, `mailparser`, `mailauth`,
-`@anthropic-ai/sdk`, `node:sqlite` (built into Node, no native dependency),
-`yaml`, `isomorphic-git`, vitest. IMAP integration tests use GreenMail in
-Docker.
+TypeScript on Node (LTS), `imapflow`, `mailparser`, `mailauth`, `node:sqlite`
+(built into Node, no native dependency), `yaml`, `isomorphic-git`, vitest. IMAP
+integration tests use GreenMail in Docker.
 
 ## Decisions (2026-12-03)
 
 1. Stack: TypeScript/Node.
-2. Classifier: Haiku 5.5 first, behind a swappable interface.
+2. ~~Classifier: Haiku 5.5 first, behind a swappable interface.~~ Dropped on
+   2026-12-15: no LLM in the sorter (backlog 006).
 3. `rules/` is auto-committed to git inside the volume.
 4. Unsubscriber: queue in its own SQLite file; the worker runs in-process for
    the MVP. **First make it work, then make it secure** — isolation is a
@@ -182,7 +173,7 @@ Docker.
    (per-folder UID high-water mark, starting at the folder's end) and become
    sender rules in `rules/personal/learned.yaml`. Open: polling while the
    service runs, git commits of learned rules, bootstrap, mixed senders.
-5. **LLM:** Classifier interface + Anthropic implementation, eval script on real
-   samples.
+5. ~~LLM classifier.~~ Dropped (backlog 006). Instead: the dashboard (backlog
+   005 and 007), where unsorted senders become rules by hand.
 6. **Unsubscribe:** queue + in-process worker.
 7. **Hardening:** backlog 003.

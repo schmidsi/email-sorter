@@ -4,8 +4,7 @@
   `unsubscribe.sqlite`, has no mail credentials and no access to `state.sqlite`,
   `rules/` or the audit log. Blast radius of a malicious URL or an HTTP-client
   zero-day = that container.
-- Egress allow-list for the main container: IMAP hosts, `api.anthropic.com`, DNS
-  only.
+- Egress allow-list for the main container: IMAP hosts and DNS only.
 - Ship audit log entries to an external write-only sink (e.g. S3 Object Lock) in
   addition to the local `chattr +a` file.
 - Image hardening: distroless, non-root, read-only root fs, drop all
@@ -31,5 +30,5 @@
   mail is itself a classification problem and fails open. Withholding all bodies
   needs no judgment. Limits: subjects stay visible (some carry a code, so the
   gateway may need to blank digits in subjects), and the sorter could still move
-  a reset mail out of sight. Depends on dropping the LLM step (backlog 006),
-  since rules need no body.
+  a reset mail out of sight. Possible because there is no LLM step (backlog
+  006), since rules need no body.
