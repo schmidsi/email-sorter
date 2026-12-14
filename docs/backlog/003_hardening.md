@@ -13,3 +13,9 @@
 - Dependency pinning + automated updates; SBOM.
 - Leak protection: add deployment domains and server IPs (Coolify/Hetzner) to
   the personal denylist (`~/.config/git/leak-denylist`, never in the repo).
+- Keep high-value mailbox credentials away from agents. IMAP access to a primary
+  address can read password-reset mail for most other accounts, yet such a
+  password currently sits in the agent-readable 1Password vault. Move it to a
+  privileged vault and resolve it with the owner's own 1Password login (or only
+  in the deployment), so agents never hold it. Needs: config only requires the
+  passwords of the accounts being run.
