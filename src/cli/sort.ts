@@ -14,6 +14,7 @@ import { ImapMailbox } from '../imap.ts';
 import { learnFromMoves, startTracking } from '../learn.ts';
 import { MoveTracker } from '../move-tracker.ts';
 import { loadRules } from '../rule-store.ts';
+import { recordRun } from '../run.ts';
 import { selectLanguages } from '../rules.ts';
 
 const { values } = parseArgs({
@@ -67,48 +68,58 @@ for (const account of accounts) {
     continue;
   }
   try {
-    if (tracker === undefined) {
-      await mailbox
-        .checkFolders()
-        .catch((error: Error) =>
-          console.warn(`warning: ${error.message} (dry run: not created)`),
-        );
-    } else {
-      // A live run needs every folder: `npm run create-folders` creates them.
-      await mailbox.checkFolders();
-    }
-    if (!mailbox.movesInBatches) {
-      const message =
-        'the IMAP server lacks UIDPLUS: mail is moved one message at a time, which is much slower';
-      console.warn(`warning: ${account.name}: ${message}`);
-      audit.append({
-        event: 'warning',
-        at: new Date().toISOString(),
-        account: account.name,
-        warning: 'no-uidplus',
-        message,
-      });
-    }
-    if (tracker !== undefined) {
-      await startTracking(mailbox, account, tracker);
-      const moves = await learnFromMoves(mailbox, account, {
-        tracker,
-        audit,
-        rulesPath: 'rules/personal/learned.yaml',
-      });
-      console.log(`\n${account.name}: ${moves.length} moves by you`);
-      for (const m of moves)
-        console.log(
-          `${m.fromFolder} → ${m.folder}: ${m.from}${m.rule ? ' (rule learned)' : ''}`,
-        );
-    }
-    const results = await sortInbox(
-      mailbox,
-      account,
-      loadContext(),
+    const results = await recordRun(
       audit,
-      last,
-      tracker && { mailbox, tracker },
+      {
+        account: account.name,
+        live: tracker !== undefined,
+        ...(values.all ? { all: true } : { last }),
+      },
+      async (runAudit) => {
+        if (tracker === undefined) {
+          await mailbox
+            .checkFolders()
+            .catch((error: Error) =>
+              console.warn(`warning: ${error.message} (dry run: not created)`),
+            );
+        } else {
+          // A live run needs every folder: `npm run create-folders` creates them.
+          await mailbox.checkFolders();
+        }
+        if (!mailbox.movesInBatches) {
+          const message =
+            'the IMAP server lacks UIDPLUS: mail is moved one message at a time, which is much slower';
+          console.warn(`warning: ${account.name}: ${message}`);
+          runAudit.append({
+            event: 'warning',
+            at: new Date().toISOString(),
+            account: account.name,
+            warning: 'no-uidplus',
+            message,
+          });
+        }
+        if (tracker !== undefined) {
+          await startTracking(mailbox, account, tracker);
+          const moves = await learnFromMoves(mailbox, account, {
+            tracker,
+            audit: runAudit,
+            rulesPath: 'rules/personal/learned.yaml',
+          });
+          console.log(`\n${account.name}: ${moves.length} moves by you`);
+          for (const m of moves)
+            console.log(
+              `${m.fromFolder} → ${m.folder}: ${m.from}${m.rule ? ' (rule learned)' : ''}`,
+            );
+        }
+        return sortInbox(
+          mailbox,
+          account,
+          loadContext(),
+          runAudit,
+          last,
+          tracker && { mailbox, tracker },
+        );
+      },
     );
 
     console.log(

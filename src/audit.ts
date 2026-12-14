@@ -138,6 +138,16 @@ export class AuditLog {
     });
   }
 
+  /**
+   * A view of this log that adds `fields` to every entry (for example the id
+   * of the current run). Same file, same chain.
+   */
+  withFields(fields: Readonly<Record<string, unknown>>): AuditLog {
+    const scoped = Object.create(this) as AuditLog;
+    scoped.append = (entry) => this.append({ ...entry, ...fields });
+    return scoped;
+  }
+
   private withLock(action: () => void): void {
     const lock = `${this.path}.lock`;
     const deadline = Date.now() + this.timeoutMs;
