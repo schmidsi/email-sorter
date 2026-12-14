@@ -19,3 +19,17 @@
   privileged vault and resolve it with the owner's own 1Password login (or only
   in the deployment), so agents never hold it. Needs: config only requires the
   passwords of the accounts being run.
+- Run the dashboard (backlog 005) in its own container. It mounts only `rules/`
+  and the audit log, holds no mail credentials, and is reachable only through
+  the reverse proxy's login.
+- Mail gateway (idea): a small container that alone holds the IMAP credentials
+  and gives the sorter only what sorting needs: selected headers (From, Subject,
+  List-Id, authentication results, ...) and `move` between configured folders.
+  No bodies. A rogue agent or a compromised dependency in the sorter then never
+  sees a password-reset link or a one-time code, because those live in the body.
+  Stripping by content ("remove reset mail") is not the plan: recognizing such
+  mail is itself a classification problem and fails open. Withholding all bodies
+  needs no judgment. Limits: subjects stay visible (some carry a code, so the
+  gateway may need to blank digits in subjects), and the sorter could still move
+  a reset mail out of sight. Depends on dropping the LLM step (backlog 006),
+  since rules need no body.

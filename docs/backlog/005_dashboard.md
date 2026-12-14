@@ -90,17 +90,11 @@ can do.
   dashboard drops comments unless we use the `yaml` Document API, which keeps
   them.
 
-## Open questions
+## Decisions (2026-12-14)
 
-1. Should the dashboard also edit or delete **learned** rules, or only manual
-   ones? (Proposal: both. Deleting a learned rule can be undone by the next
-   move, which is fine.)
-2. Does editing a learned rule turn it into a manual rule (moved to
-   `manual.yaml`)? (Proposal: yes, so learning never overwrites a hand edit.)
-3. Should the log show the subject? It is personal data in the audit log, which
-   so far only holds sender and message id. (Proposal: yes; the log lives on the
-   same volume as the mail credentials anyway.)
-4. Once the service is containerized: run the dashboard in its own container
-   (mounts `rules/` and the audit log, no secrets) or as a second process in the
-   main one? (Proposal: own container. It costs one compose entry and keeps the
-   listener away from the mail credentials. Not needed for the first version.)
+1. The dashboard edits and deletes both learned and manual rules.
+2. Editing a learned rule turns it into a manual rule (moved to `manual.yaml`),
+   so learning never overwrites a hand edit.
+3. The audit log records the subject, and the log view shows it.
+4. In the deployment (Coolify on Hetzner) the dashboard gets its own container,
+   see backlog 003. The first version is a local command.
