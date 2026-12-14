@@ -107,9 +107,10 @@ export class RuleStore {
   create(input: RuleInput): RuleView {
     const target = this.open(MANUAL_FILE, true);
     target.seq.add(target.doc.createNode(toEntry(input)));
-    this.write([target]);
-    const after = this.find(MANUAL_FILE, input.id);
+    const rendered = render([target]);
+    const after = viewOf(rendered, MANUAL_FILE, input.id);
     this.audit('rule-created', MANUAL_FILE, after.id, { after: data(after) });
+    commit(rendered);
     return after;
   }
 
@@ -119,25 +120,28 @@ export class RuleStore {
     const source = this.open(file);
     const index = indexOf(source.seq, id);
     const entry = toEntry(input);
-    if (file === LEARNED_FILE) {
+    const moved = file === LEARNED_FILE;
+    const written = moved ? MANUAL_FILE : file;
+    let files = [source];
+    if (moved) {
       const target = this.open(MANUAL_FILE, true);
       target.seq.add(target.doc.createNode(entry));
       removeAt(source, index);
-      this.write([target, source]);
+      files = [target, source];
     } else {
       const item = source.seq.items[index] as YAMLMap;
       for (const key of ['id', 'match', 'action', 'language'])
         if (key in entry) item.set(key, source.doc.createNode(entry[key]));
         else item.delete(key);
-      this.write([source]);
     }
-    const written = file === LEARNED_FILE ? MANUAL_FILE : file;
-    const after = this.find(written, input.id);
+    const rendered = render(files);
+    const after = viewOf(rendered, written, input.id);
     this.audit('rule-updated', written, id, {
-      ...(written !== file && { from_file: file }),
+      ...(moved && { from_file: file }),
       before: data(before),
       after: data(after),
     });
+    commit(rendered);
     return after;
   }
 
@@ -145,8 +149,9 @@ export class RuleStore {
     const before = this.find(file, id);
     const source = this.open(file);
     removeAt(source, indexOf(source.seq, id));
-    this.write([source]);
+    const rendered = render([source]);
     this.audit('rule-deleted', file, id, { before: data(before) });
+    commit(rendered);
   }
 
   /** A personal rule, or a not-found error. */
@@ -178,27 +183,6 @@ export class RuleStore {
     return { file, path, doc, seq: doc.contents };
   }
 
-  /** Validates every file first, then writes them in order. */
-  private write(files: readonly OpenFile[]): void {
-    const rendered = files.map(({ file, path, doc }) => {
-      const text = String(doc);
-      try {
-        parseRules(text, `personal/${file}`);
-      } catch (error) {
-        if (error instanceof RuleParseError)
-          throw new RuleStoreError('invalid', error.message);
-        throw error;
-      }
-      return { path, text };
-    });
-    for (const { path, text } of rendered) {
-      mkdirSync(dirname(path), { recursive: true });
-      const temp = `${path}.tmp`;
-      writeFileSync(temp, text);
-      renameSync(temp, path);
-    }
-  }
-
   private personalPath(file: string): string {
     if (!/^[^/\\\0]+\.yaml$/.test(file) || file.startsWith('.'))
       throw new RuleStoreError('invalid', `not a rules file name: ${file}`);
@@ -214,6 +198,42 @@ export class RuleStore {
     const { audit, now = () => new Date() } = this.deps;
     audit.append({ event, at: now().toISOString(), file, id, ...fields });
   }
+}
+
+interface Rendered {
+  readonly file: string;
+  readonly path: string;
+  readonly text: string;
+}
+
+/** Validates the new content of every file; writes nothing. */
+function render(files: readonly OpenFile[]): Rendered[] {
+  return files.map(({ file, path, doc }) => {
+    const text = String(doc);
+    try {
+      parseRules(text, `personal/${file}`);
+    } catch (error) {
+      if (error instanceof RuleParseError)
+        throw new RuleStoreError('invalid', error.message);
+      throw error;
+    }
+    return { file, path, text };
+  });
+}
+
+/** Writes each file atomically (temp file + rename), in order. */
+function commit(files: readonly Rendered[]): void {
+  for (const { path, text } of files) {
+    mkdirSync(dirname(path), { recursive: true });
+    const temp = `${path}.tmp`;
+    writeFileSync(temp, text);
+    renameSync(temp, path);
+  }
+}
+
+function viewOf(rendered: readonly Rendered[], file: string, id: string) {
+  const { text } = rendered.find((r) => r.file === file)!;
+  return viewsOf(text, 'personal', file).find((r) => r.id === id)!;
 }
 
 interface OpenFile {
@@ -288,7 +308,14 @@ function readFile(
   scope: 'personal' | 'community',
   file: string,
 ): RuleView[] {
-  const text = readFileSync(join(dir, file), 'utf8');
+  return viewsOf(readFileSync(join(dir, file), 'utf8'), scope, file);
+}
+
+function viewsOf(
+  text: string,
+  scope: 'personal' | 'community',
+  file: string,
+): RuleView[] {
   const source = `${scope}/${file}`;
   const raw = parse(text) as { learned?: unknown }[] | null;
   return parseRules(text, source).map((rule, index) => {
