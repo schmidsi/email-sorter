@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseFilters, toSearch } from './filters.ts';
+import {
+  MESSAGE_KEYS,
+  SENDER_KEYS,
+  parseFilters,
+  toSearch,
+} from './filters.ts';
 
 describe('log filters in the URL query', () => {
   it('reads the four known filters and ignores the rest', () => {
@@ -29,5 +34,25 @@ describe('log filters in the URL query', () => {
     expect(toSearch({ event: 'moved' }, { before: 12 })).toBe(
       '?event=moved&before=12',
     );
+  });
+
+  it('reads the keys of another page', () => {
+    expect(
+      parseFilters('?q=acme&run=last&status=failed&x=1', MESSAGE_KEYS),
+    ).toEqual({ q: 'acme', run: 'last', status: 'failed' });
+    expect(parseFilters('?sort=last&folder=inbox', SENDER_KEYS)).toEqual({
+      sort: 'last',
+      folder: 'inbox',
+    });
+  });
+
+  it('carries a rule as id and source', () => {
+    const filters = parseFilters('?rule=r1&ruleSource=personal/manual.yaml');
+    expect(filters).toEqual({ rule: 'r1', ruleSource: 'personal/manual.yaml' });
+    expect(parseFilters(toSearch(filters))).toEqual(filters);
+  });
+
+  it('adds an offset for the senders API', () => {
+    expect(toSearch({ q: 'a' }, { offset: 100 })).toBe('?q=a&offset=100');
   });
 });

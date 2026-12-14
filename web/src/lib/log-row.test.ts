@@ -100,4 +100,20 @@ describe('toRow', () => {
         .reason,
     ).toBe('line 7: bad');
   });
+
+  it('words warnings and runs', () => {
+    expect(
+      toRow(entry({ event: 'warning', warning: 'no-folder', message: 'gone' }))
+        .reason,
+    ).toBe('no-folder: gone');
+    expect(
+      toRow(entry({ event: 'run-started', live: false, account: 'a' })).reason,
+    ).toBe('dry run');
+    expect(
+      toRow(entry({ event: 'run-started', live: true, account: 'a' })).reason,
+    ).toBe('live run');
+    expect(toRow(entry({ event: 'run-finished', failures: 2 })).reason).toBe(
+      '2 failures',
+    );
+  });
 });
