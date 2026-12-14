@@ -80,13 +80,15 @@ export async function learnFromMoves(
         const message = await parseMessage(raw.source);
         const key = messageKey(message, raw.source);
         const before = tracker.get(account.name, key);
+        if (before?.folder === folder) continue;
         tracker.record(account.name, key, folder, 'user', now());
-        if (before === undefined || before.folder === folder) continue;
+        if (before === undefined) continue;
 
         const auth = verdictFromHeaders(message, account.authservId);
         const rule = learnRule(message, auth, folder);
         if (rule !== undefined) saveRule(rulesPath, rule, now());
         const { messageId, from } = message;
+        const fromFolder = before.folder;
         audit.append({
           event: 'user-move',
           at: now().toISOString(),
@@ -94,7 +96,7 @@ export async function learnFromMoves(
           uid: raw.uid,
           message_id: messageId,
           from,
-          from_folder: before.folder,
+          from_folder: fromFolder,
           folder,
           ...(rule && { rule: rule.id }),
         });
@@ -102,7 +104,7 @@ export async function learnFromMoves(
           uid: raw.uid,
           messageId,
           from,
-          fromFolder: before.folder,
+          fromFolder,
           folder,
           ...(rule && { rule }),
         });
