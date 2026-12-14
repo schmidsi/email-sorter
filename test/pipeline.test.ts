@@ -294,6 +294,58 @@ describe('decide', () => {
     });
   });
 
+  describe('people you wrote to', () => {
+    const ctx: PipelineContext = {
+      ...context,
+      repliedTo: new Set(['news@shop.com', 'friend@shop.com', 'x@apple.com']),
+    };
+
+    test('their mail goes to the inbox, over community rules', () => {
+      expect(
+        decide(
+          message({ from: 'friend@shop.com' }),
+          authenticated('shop.com'),
+          ctx,
+        ),
+      ).toEqual({ folder: 'inbox', reason: { kind: 'replied' } });
+    });
+
+    test('also when their domain has no DMARC', () => {
+      const noDmarc = {
+        dkim: 'none',
+        spf: 'none',
+        dmarc: 'none',
+        alignedDomain: null,
+      } as const;
+      expect(
+        decide(message({ from: 'friend@shop.com' }), noDmarc, ctx).reason,
+      ).toEqual({ kind: 'replied' });
+    });
+
+    test('not when the mail failed DMARC: it may be forged', () => {
+      expect(
+        decide(message({ from: 'friend@shop.com' }), unauthenticated, ctx)
+          .reason,
+      ).toMatchObject({ kind: 'rule', ruleId: 'c-receipts' });
+    });
+
+    test('your own rules still win', () => {
+      expect(
+        decide(
+          message({ from: 'news@shop.com' }),
+          authenticated('shop.com'),
+          ctx,
+        ).reason,
+      ).toMatchObject({ kind: 'rule', ruleId: 'p-news' });
+    });
+
+    test('forged brands are still spam', () => {
+      expect(
+        decide(message({ from: 'x@apple.com' }), unauthenticated, ctx).folder,
+      ).toBe('spam');
+    });
+  });
+
   test('there are no built-in heuristics: list headers alone mean nothing', () => {
     const msg = message({
       headers: {
