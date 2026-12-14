@@ -1,8 +1,19 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Hono } from 'hono';
-import { AuditLog, verifyChain, type ChainBreak } from './audit.ts';
+import { Hono, type Context } from 'hono';
+import { AuditLog, type ChainBreak } from './audit.ts';
+import type {
+  AccountRow,
+  LogEntry,
+  MessageRow,
+  RunRow,
+  SenderRow,
+  SummaryResponse,
+} from './log-index.ts';
+import { LogReader } from './log-reader.ts';
+import { previewRule, type RulePreview } from './rule-preview.ts';
 import {
   RuleStore,
   RuleStoreError,
@@ -10,7 +21,18 @@ import {
   type RuleView,
 } from './rule-store.ts';
 
-export type { ChainBreak, RuleInput, RuleView };
+export type {
+  AccountRow,
+  ChainBreak,
+  LogEntry,
+  MessageRow,
+  RuleInput,
+  RulePreview,
+  RuleView,
+  RunRow,
+  SenderRow,
+  SummaryResponse,
+};
 
 export interface DashboardDeps {
   readonly personalDir: string;
@@ -18,12 +40,6 @@ export interface DashboardDeps {
   readonly auditPath: string;
   /** Built frontend. Served only if the directory exists. */
   readonly webDir?: string;
-}
-
-/** One audit line: its 1-based line number and the parsed JSON. */
-export interface LogEntry {
-  readonly line: number;
-  readonly entry: Readonly<Record<string, unknown>>;
 }
 
 /** Response of `GET /api/log`. */
@@ -36,9 +52,50 @@ export interface LogResponse {
   readonly breaks: readonly ChainBreak[];
 }
 
+/** A rule and how often decisions used it. */
+export interface RuleWithUsage extends RuleView {
+  /** Decisions that matched this rule (by source and id). */
+  readonly matches: number;
+  /** When a decision last used it. */
+  readonly lastMatched?: string;
+}
+
 /** Response of `GET /api/rules`. */
 export interface RulesResponse {
-  readonly rules: readonly RuleView[];
+  readonly rules: readonly RuleWithUsage[];
+}
+
+/** Response of `GET /api/messages`. */
+export interface MessagesResponse {
+  /** Newest first. */
+  readonly messages: readonly MessageRow[];
+  /** Pass as `before` for the next page. Null on the last page. */
+  readonly nextBefore: number | null;
+}
+
+/** Response of `GET /api/runs`. */
+export interface RunsResponse {
+  /** Newest first. */
+  readonly runs: readonly RunRow[];
+  /** Pass as `before` for the next page. Null on the last page. */
+  readonly nextBefore: number | null;
+}
+
+/** Response of `GET /api/senders`. */
+export interface SendersResponse {
+  readonly senders: readonly SenderRow[];
+  /** Pass as `offset` for the next page. Null on the last page. */
+  readonly nextOffset: number | null;
+}
+
+/** Response of `GET /api/accounts`. */
+export interface AccountsResponse {
+  readonly accounts: readonly AccountRow[];
+}
+
+/** Response of `GET /api/version`: changes when the log or a rule file does. */
+export interface VersionResponse {
+  readonly version: string;
 }
 
 /** Body of every error response. */
@@ -88,32 +145,102 @@ export function createDashboard(deps: DashboardDeps): Hono {
     return next();
   });
 
-  app.get('/api/log', (c) => {
-    const { limit, before, account, event, folder, rule } = c.req.query();
-    const max = parseCount(limit ?? String(DEFAULT_LIMIT));
-    const cursor = before === undefined ? Infinity : parseCount(before);
-    if (max === undefined || cursor === undefined)
-      return c.json<ErrorResponse>(
-        { error: 'limit and before must be positive integers' },
-        400,
-      );
-    const keep = ({ entry }: LogEntry) =>
-      (account === undefined || entry.account === account) &&
-      (event === undefined || entry.event === event) &&
-      (folder === undefined || entry.folder === folder) &&
-      (rule === undefined || ruleOf(entry) === rule);
+  const reader = new LogReader(auditPath);
+  const bad = (c: Context, message: string) =>
+    c.json<ErrorResponse>({ error: message }, 400);
 
-    const { entries, breaks } = readLog(auditPath);
-    const matching = entries.filter((e) => e.line < cursor && keep(e));
-    const page = matching.slice(-Math.min(max, MAX_LIMIT)).toReversed();
-    return c.json<LogResponse>({
-      entries: page,
-      nextBefore: matching.length > page.length ? page.at(-1)!.line : null,
-      breaks,
+  app.get('/api/log', (c) => {
+    const { limit, before, account, event, folder, rule, ruleSource, run } =
+      c.req.query();
+    const page = paging(limit, before);
+    if (page === undefined) return bad(c, PAGING_ERROR);
+    const index = reader.refresh();
+    const { entries, nextBefore } = index.log({
+      ...page,
+      ...pick({ account, event, folder, rule, ruleSource, run }),
+    });
+    return c.json<LogResponse>({ entries, nextBefore, breaks: index.breaks });
+  });
+
+  app.get('/api/log/:line', (c) => {
+    const line = parseCount(c.req.param('line'));
+    if (line === undefined) return bad(c, 'line must be a positive integer');
+    const found = reader.refresh().entry(line);
+    return found === undefined
+      ? c.json<ErrorResponse>({ error: 'no such line' }, 404)
+      : c.json<LogEntry>(found);
+  });
+
+  app.get('/api/messages', (c) => {
+    const { limit, before, status, ...filters } = c.req.query();
+    const page = paging(limit, before);
+    if (page === undefined) return bad(c, PAGING_ERROR);
+    if (status !== undefined && !STATUSES.includes(status))
+      return bad(c, `status must be one of ${STATUSES.join(', ')}`);
+    const { q, account, folder, run, rule, ruleSource, sender } = filters;
+    return c.json<MessagesResponse>(
+      reader.refresh().messages({
+        ...page,
+        ...pick({ q, account, folder, status, run, rule, ruleSource, sender }),
+      }),
+    );
+  });
+
+  app.get('/api/runs', (c) => {
+    const { limit, before, account } = c.req.query();
+    const page = paging(limit, before);
+    if (page === undefined) return bad(c, PAGING_ERROR);
+    return c.json<RunsResponse>(
+      reader.refresh().runs({ ...page, ...pick({ account }) }),
+    );
+  });
+
+  app.get('/api/summary', (c) =>
+    c.json<SummaryResponse>(reader.refresh().summary(c.req.query('run'))),
+  );
+
+  app.get('/api/senders', (c) => {
+    const { limit, offset, sort, q, account, folder } = c.req.query();
+    const max = parseCount(limit ?? String(DEFAULT_LIMIT));
+    const skip = Number(offset ?? 0);
+    if (max === undefined || !Number.isInteger(skip) || skip < 0)
+      return bad(c, 'limit must be positive and offset zero or more');
+    if (sort !== undefined && sort !== 'count' && sort !== 'last')
+      return bad(c, 'sort must be count or last');
+    return c.json<SendersResponse>(
+      reader.refresh().senders({
+        limit: Math.min(max, MAX_LIMIT),
+        offset: skip,
+        ...pick({ q, account, folder }),
+        ...(sort !== undefined && { sort: sort === 'last' ? 'last' : 'count' }),
+      }),
+    );
+  });
+
+  app.get('/api/accounts', (c) =>
+    c.json<AccountsResponse>({ accounts: reader.refresh().accounts() }),
+  );
+
+  app.get('/api/version', (c) =>
+    c.json<VersionResponse>({
+      version: version(auditPath, [personalDir, communityDir]),
+    }),
+  );
+
+  app.get('/api/rules', (c) => {
+    const index = reader.refresh();
+    return c.json<RulesResponse>({
+      rules: store
+        .list()
+        .map((rule) => ({ ...rule, ...index.ruleUsage(rule.source, rule.id) })),
     });
   });
 
-  app.get('/api/rules', (c) => c.json<RulesResponse>({ rules: store.list() }));
+  app.post('/api/rules/preview', async (c) =>
+    c.json<RulePreview>(
+      previewRule(reader.refresh().allMessages(), await body(c.req)),
+    ),
+  );
 
   app.post('/api/rules', async (c) =>
     c.json(store.create(await body(c.req)), 201),
@@ -157,12 +284,31 @@ async function body(req: { json(): Promise<unknown> }): Promise<RuleInput> {
   }
 }
 
-/** The rule an audit entry is about: what a decision matched or a move taught. */
-function ruleOf(entry: Readonly<Record<string, unknown>>): unknown {
-  const reason = entry.reason as
-    | { kind?: string; ruleId?: unknown }
-    | undefined;
-  return reason?.kind === 'rule' ? reason.ruleId : (entry.rule ?? entry.id);
+const PAGING_ERROR = 'limit and before must be positive integers';
+const STATUSES = ['moved', 'kept', 'failed', 'dry-run', 'pending'];
+
+/** `limit` (default 100, at most 500) and `before`, or undefined if invalid. */
+function paging(
+  limit: string | undefined,
+  before: string | undefined,
+): { limit: number; before?: number } | undefined {
+  const max = parseCount(limit ?? String(DEFAULT_LIMIT));
+  const cursor = before === undefined ? undefined : parseCount(before);
+  if (max === undefined || (before !== undefined && cursor === undefined))
+    return undefined;
+  return {
+    limit: Math.min(max, MAX_LIMIT),
+    ...(cursor !== undefined && { before: cursor }),
+  };
+}
+
+/** The entries whose value is set. */
+function pick<T extends Record<string, string | undefined>>(
+  values: T,
+): { [K in keyof T]?: string } {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]?: string };
 }
 
 function parseCount(value: string): number | undefined {
@@ -170,18 +316,25 @@ function parseCount(value: string): number | undefined {
   return Number.isInteger(n) && n >= 1 ? n : undefined;
 }
 
-function readLog(path: string): { entries: LogEntry[]; breaks: ChainBreak[] } {
-  const lines = existsSync(path)
-    ? readFileSync(path, 'utf8')
-        .split('\n')
-        .filter((l) => l !== '')
-    : [];
-  const entries = lines.flatMap((text, index) => {
-    try {
-      return [{ line: index + 1, entry: JSON.parse(text) }];
-    } catch {
-      return []; // reported as a chain break
-    }
-  });
-  return { entries, breaks: [...verifyChain(lines).breaks] };
+/**
+ * A token that changes when the log grows or a rule file is added, removed or
+ * touched. Only stat calls and two directory listings.
+ */
+function version(auditPath: string, ruleDirs: readonly string[]): string {
+  const parts: (string | number)[] = [fileState(auditPath)];
+  for (const dir of ruleDirs)
+    if (existsSync(dir))
+      for (const file of readdirSync(dir).toSorted())
+        if (file.endsWith('.yaml'))
+          parts.push(`${file}:${fileState(join(dir, file))}`);
+  return createHash('sha1').update(parts.join('|')).digest('hex').slice(0, 16);
+}
+
+function fileState(path: string): string {
+  try {
+    const { size, mtimeMs } = statSync(path);
+    return `${size}.${mtimeMs}`;
+  } catch {
+    return '-';
+  }
 }

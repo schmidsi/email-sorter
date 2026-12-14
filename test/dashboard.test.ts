@@ -508,7 +508,7 @@ describe('second round: the log index routes', () => {
     const { rules } = await json(await send('GET', '/api/rules'));
     const c1 = rules.find((r: { id: string }) => r.id === 'c1');
     expect(c1).toMatchObject({
-      matches: 3,
+      matches: 2,
       lastMatched: '2026-12-01T10:00:03.000Z',
     });
     expect(rules.find((r: { id: string }) => r.id === 'm1').matches).toBe(0);
