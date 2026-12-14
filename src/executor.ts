@@ -10,6 +10,8 @@ export interface Sorted {
   readonly messageId: string;
   readonly from: string;
   readonly subject: string;
+  /** The Date header as ISO. Absent if the message has none we can read. */
+  readonly date?: string;
   readonly auth: AuthVerdict;
   readonly decision: Decision;
 }
@@ -41,7 +43,8 @@ export async function execute(
   const { account, audit, live, now = () => new Date() } = deps;
   const errors = new Map<number, string>();
   for (const item of items) {
-    const { uid, messageKey, messageId, from, subject, auth, decision } = item;
+    const { uid, messageKey, messageId, from, subject, date, auth, decision } =
+      item;
     audit.append({
       event: 'decision',
       at: now().toISOString(),
@@ -51,6 +54,7 @@ export async function execute(
       message_id: messageId,
       from,
       subject,
+      ...(date !== undefined && { date }),
       auth: {
         dkim: auth.dkim,
         spf: auth.spf,

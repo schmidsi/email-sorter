@@ -43,12 +43,14 @@ export async function sortInbox(
       const message = await parseMessage(raw.source);
       const auth = verdictFromHeaders(message, account.authservId);
       const { messageId, from, subject } = message;
+      const date = mailDate(message.headers['date']?.[0]);
       sorted.push({
         uid: raw.uid,
         messageKey: messageKey(message, raw.source),
         messageId,
         from,
         subject,
+        ...(date !== undefined && { date }),
         auth,
         decision: decide(message, auth, context),
       });
@@ -63,6 +65,12 @@ export async function sortInbox(
     }
   }
   return results;
+}
+
+/** The Date header as ISO, or undefined if absent or unparseable. */
+function mailDate(header: string | undefined): string | undefined {
+  const time = header === undefined ? NaN : Date.parse(header);
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
 
 const BATCH_SIZE = 50;
