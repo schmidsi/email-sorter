@@ -24,6 +24,8 @@
     "format": "oxfmt",
     "lint": "oxlint --deny-warnings && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt",
+    "dev": "trap 'kill 0' INT TERM EXIT; npm run dev:api & npm run dev:web",
+    "dev:api": "node --watch src/cli/dashboard.ts",
     "dev:web": "vite web",
     "build:web": "vite build web"
   },

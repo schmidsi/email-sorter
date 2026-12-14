@@ -4,8 +4,9 @@ Self-hosted service that sorts incoming mail into folders. It cannot send or
 delete mail.
 
 **Status:** sorting by rules and learning from your moves work, run by hand from
-the command line. Watching the inbox and the LLM classifier are planned (see the
-milestones in [docs/architecture.md](docs/architecture.md)).
+the command line, plus a local dashboard for the log and the rules. Watching the
+inbox is planned (see the milestones in
+[docs/architecture.md](docs/architecture.md)). There is no LLM in the sorter.
 
 ## Quick Start
 
@@ -53,6 +54,13 @@ environment, and run `node src/cli/sort.ts`.
 | `npm run dry-run:last-200` | The same for 200 messages (or `:last-50`)    |
 | `npm run create-folders`   | Creates missing folders on the mail server   |
 | `npm run sort-live`        | **Moves** mail, needs `-- --account NAME`    |
+| `npm run dev`              | Dashboard for development, reloads on change |
+| `npm run dashboard`        | Dashboard from the last `npm run build:web`  |
+
+`npm run dev` starts the dashboard API (restarts when `src/` changes) and the
+web UI with hot reload: open <http://localhost:5173>. It listens on localhost
+only and has no login. It shows the audit log and edits your personal rules; it
+has no access to the mailbox.
 
 The mail commands look at the newest 20 inbox messages. Change that with
 `-- --last N`, take the whole inbox with `-- --all` (read in batches of 50), or
