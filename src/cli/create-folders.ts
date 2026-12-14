@@ -5,10 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
-import {
-  clearFolderRequest,
-  createMissingFolders,
-} from '../create-folders.ts';
+import { clearFolderRequest, createMissingFolders } from '../create-folders.ts';
 import { ImapMailbox } from '../imap.ts';
 
 const { values } = parseArgs({
