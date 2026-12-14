@@ -41,6 +41,11 @@ export class MoveTracker {
       folder TEXT NOT NULL,
       last_uid INTEGER NOT NULL,
       PRIMARY KEY (account, folder)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS replied (
+      account TEXT NOT NULL,
+      address TEXT NOT NULL,
+      PRIMARY KEY (account, address)
     ) STRICT`);
     return new MoveTracker(db);
   }
@@ -74,7 +79,7 @@ export class MoveTracker {
   }
 
   /** The highest UID already scanned in a folder; 0 if none. */
-  lastUid(account: string, folder: keyof FolderMap): number {
+  lastUid(account: string, folder: string): number {
     const row = this.#db
       .prepare(
         'SELECT last_uid FROM folder_scans WHERE account = ? AND folder = ?',
@@ -83,12 +88,33 @@ export class MoveTracker {
     return row === undefined ? 0 : Number(row.last_uid);
   }
 
-  setLastUid(account: string, folder: keyof FolderMap, uid: number): void {
+  setLastUid(account: string, folder: string, uid: number): void {
     this.#db
       .prepare(
         'INSERT OR REPLACE INTO folder_scans (account, folder, last_uid) VALUES (?, ?, ?)',
       )
       .run(account, folder, uid);
+  }
+
+  /**
+   * Remembers that the user wrote to this address. True the first time,
+   * false if it was known.
+   */
+  markReplied(account: string, address: string): boolean {
+    const { changes } = this.#db
+      .prepare('INSERT OR IGNORE INTO replied (account, address) VALUES (?, ?)')
+      .run(account, address);
+    return changes > 0;
+  }
+
+  /** Every address the user wrote to from this account. */
+  repliedTo(account: string): Set<string> {
+    return new Set(
+      this.#db
+        .prepare('SELECT address FROM replied WHERE account = ?')
+        .all(account)
+        .map((row) => row.address as string),
+    );
   }
 
   close(): void {

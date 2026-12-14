@@ -14,6 +14,14 @@ export interface RawMessage {
   readonly source: Buffer;
 }
 
+/** What the sorter reads of a mail you sent: who got it and when. */
+export interface SentMail {
+  readonly uid: number;
+  readonly date: Date | undefined;
+  /** To, Cc and Bcc addresses, lowercase. */
+  readonly recipients: readonly string[];
+}
+
 export interface ConnectOptions {
   /** Only for tests against servers with self-signed certificates. */
   readonly tls?: ConnectionOptions;
@@ -118,6 +126,52 @@ export class ImapMailbox {
     }
   }
 
+  /**
+   * Mails in the Sent folder with a UID above `afterUid`, oldest first, at most
+   * `limit`. Reads only the envelope, never the content, and changes no
+   * flags. Empty if there is no Sent folder.
+   */
+  async fetchSent(afterUid: number, limit: number): Promise<SentMail[]> {
+    const path = await this.#sentPath();
+    if (path === undefined) return [];
+    const lock = await this.#client.getMailboxLock(path, { readOnly: true });
+    try {
+      if (this.#client.mailbox === false || this.#client.mailbox.exists === 0)
+        return [];
+      const found =
+        (await this.#client.search(
+          { uid: `${afterUid + 1}:*` },
+          { uid: true },
+        )) || [];
+      const uids = found
+        .filter((uid) => uid > afterUid)
+        .toSorted((a, b) => a - b)
+        .slice(0, limit);
+      if (uids.length === 0) return [];
+      const mails: SentMail[] = [];
+      for await (const msg of this.#client.fetch(
+        uids.join(','),
+        { uid: true, envelope: true },
+        { uid: true },
+      )) {
+        const { to = [], cc = [], bcc = [], date } = msg.envelope ?? {};
+        mails.push({
+          uid: msg.uid,
+          date:
+            date instanceof Date && !Number.isNaN(date.getTime())
+              ? date
+              : undefined,
+          recipients: [...to, ...cc, ...bcc].flatMap((a) =>
+            a.address ? [a.address.toLowerCase()] : [],
+          ),
+        });
+      }
+      return mails.toSorted((a, b) => a.uid - b.uid);
+    } finally {
+      lock.release();
+    }
+  }
+
   /** The UID the next message in this folder will get. */
   async uidNext(label: FolderLabel): Promise<number> {
     const status = await this.#client.status(this.#path(label), {
@@ -204,6 +258,15 @@ export class ImapMailbox {
 
   async close(): Promise<void> {
     await Promise.allSettled([this.#client.logout(), this.#watcher?.logout()]);
+  }
+
+  /** The folder flagged \Sent (RFC 6154), else one named "Sent". */
+  async #sentPath(): Promise<string | undefined> {
+    const folders = await this.#client.list();
+    return (
+      folders.find((f) => f.specialUse === '\\Sent') ??
+      folders.find((f) => f.path === 'Sent')
+    )?.path;
   }
 
   async #missingFolders(): Promise<string[]> {

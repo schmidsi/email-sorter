@@ -4,7 +4,8 @@
 // inbox in batches, and prints the decisions. A dry run
 // moves nothing and covers every account. A live run moves mail to its folder
 // and must name one account. It first learns from the moves you made since
-// the last run (rules/personal/learned.yaml), so they apply right away.
+// the last run (rules/personal/learned.yaml), so they apply right away, and
+// reads who you wrote to from the Sent folder.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';
@@ -16,6 +17,7 @@ import { learnFromMoves, startTracking } from '../learn.ts';
 import { MoveTracker } from '../move-tracker.ts';
 import { loadRules } from '../rule-store.ts';
 import { recordRun } from '../run.ts';
+import { scanSent } from '../replied.ts';
 import { selectLanguages } from '../rules.ts';
 
 const { values } = parseArgs({
@@ -119,7 +121,13 @@ for (const account of accounts) {
             audit: runAudit,
             rulesPath: 'rules/personal/learned.yaml',
           });
-          console.log(`\n${account.name}: ${moves.length} moves by you`);
+          const replied = await scanSent(mailbox, account.name, {
+            tracker,
+            audit: runAudit,
+          });
+          console.log(
+            `\n${account.name}: ${moves.length} moves by you, ${replied.length} new people you wrote to`,
+          );
           for (const m of moves)
             console.log(
               `${m.fromFolder} → ${m.folder}: ${m.from}${m.rule ? ' (rule learned)' : ''}`,
