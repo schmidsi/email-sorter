@@ -1,12 +1,34 @@
-export const FILTER_KEYS = ['account', 'event', 'folder', 'rule'] as const;
-export type FilterKey = (typeof FILTER_KEYS)[number];
-export type LogFilters = Partial<Record<FilterKey, string>>;
+/** Filters as the URL query holds them: only the keys that are set. */
+export type Filters = Record<string, string>;
 
-/** The log filters in a URL query ("?rule=r1"). Empty values are no filter. */
-export function parseFilters(search: string): LogFilters {
+export const FILTER_KEYS = [
+  'account',
+  'event',
+  'folder',
+  'rule',
+  'ruleSource',
+  'run',
+] as const;
+export const MESSAGE_KEYS = [
+  'q',
+  'account',
+  'folder',
+  'status',
+  'run',
+  'rule',
+  'ruleSource',
+  'sender',
+] as const;
+export const SENDER_KEYS = ['q', 'account', 'folder', 'sort'] as const;
+
+/** The given keys of a URL query ("?rule=r1"). Empty values are no filter. */
+export function parseFilters(
+  search: string,
+  keys: readonly string[] = FILTER_KEYS,
+): Filters {
   const params = new URLSearchParams(search);
-  const filters: LogFilters = {};
-  for (const key of FILTER_KEYS) {
+  const filters: Filters = {};
+  for (const key of keys) {
     const value = params.get(key);
     if (value) filters[key] = value;
   }
@@ -15,18 +37,19 @@ export function parseFilters(search: string): LogFilters {
 
 /**
  * Filters (and an optional paging cursor for the API) as a query string:
- * "" for none, else "?a=b".
+ * "" for none, else "?a=b". Keys come out sorted, so a URL has one spelling.
  */
 export function toSearch(
-  filters: LogFilters,
-  { before }: { before?: number } = {},
+  filters: Readonly<Record<string, string | undefined>>,
+  { before, offset }: { before?: number; offset?: number } = {},
 ): string {
   const params = new URLSearchParams();
-  for (const key of FILTER_KEYS) {
+  for (const key of Object.keys(filters).toSorted()) {
     const value = filters[key];
     if (value) params.set(key, value);
   }
   if (before !== undefined) params.set('before', String(before));
+  if (offset !== undefined) params.set('offset', String(offset));
   const text = params.toString();
   return text === '' ? '' : `?${text}`;
 }

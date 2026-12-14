@@ -7,7 +7,7 @@ import {
   FILTER_KEYS,
   parseFilters,
   toSearch,
-  type LogFilters,
+  type Filters,
 } from '@/lib/filters';
 import { toRow, type LogRow } from '@/lib/log-row';
 import { EVENTS, FOLDERS } from '@/lib/options';
@@ -120,11 +120,11 @@ export function LogView({ search }: { search: string }) {
   );
 }
 
-function Filters({ filters }: { filters: LogFilters }) {
+function Filters({ filters }: { filters: Filters }) {
   const apply = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const next: LogFilters = {};
+    const next: Filters = {};
     for (const key of FILTER_KEYS)
       next[key] = (data.get(key) as string | null) ?? '';
     navigate(`/log${toSearch(next)}`);

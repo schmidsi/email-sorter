@@ -5,7 +5,7 @@ import type {
   RuleView,
   RulesResponse,
 } from '../../../src/dashboard.ts';
-import { toSearch, type LogFilters } from './filters.ts';
+import { toSearch, type Filters } from './filters.ts';
 
 async function request<T>(
   method: string,
@@ -27,7 +27,7 @@ async function request<T>(
   return data as T;
 }
 
-export const fetchLog = (filters: LogFilters, before?: number) =>
+export const fetchLog = (filters: Filters, before?: number) =>
   request<LogResponse>(
     'GET',
     `/api/log${toSearch(filters, before === undefined ? {} : { before })}`,

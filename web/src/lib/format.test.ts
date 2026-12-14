@@ -25,8 +25,8 @@ describe('formatTime', () => {
   });
 
   it('uses the local day, not the UTC day', () => {
-    expect(formatTime('2026-12-13T23:30:00Z', { now, timeZone: tz })).toBe(
-      '14 Dec 00:30',
+    expect(formatTime('2026-12-12T23:30:00Z', { now, timeZone: tz })).toBe(
+      '13 Dec 00:30',
     );
   });
 

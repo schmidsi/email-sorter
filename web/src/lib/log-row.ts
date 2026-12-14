@@ -65,6 +65,11 @@ function ruleRef(event: string, entry: Fields): RuleRef | undefined {
 function reasonText(event: string, entry: Fields): string {
   if (event === 'chain-break')
     return `line ${str(entry.broken_line)}: ${str(entry.error)}`;
+  if (event === 'warning')
+    return `${str(entry.warning)}: ${str(entry.message)}`;
+  if (event === 'run-started') return entry.live ? 'live run' : 'dry run';
+  if (event === 'run-finished' && entry.failures !== undefined)
+    return `${str(entry.failures)} failures`;
   if (event === 'move-failed' && entry.error !== undefined)
     return str(entry.error);
   if (event === 'user-move') {

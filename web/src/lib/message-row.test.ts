@@ -71,7 +71,8 @@ describe('reasonParts', () => {
   });
 
   it('explains the other reasons in a sentence', () => {
-    const say = (r: object) => reasonParts(row({ reason: r }), undefined);
+    const say = (r: Record<string, unknown>) =>
+      reasonParts(row({ reason: r }), undefined);
     expect(say({ kind: 'default' })).toEqual([
       'No rule matched, so it went to the default folder.',
     ]);
