@@ -59,22 +59,24 @@ The mail commands look at the newest 20 inbox messages. Change that with
 pick one account with `-- --account NAME`:
 `npm run dry-run -- --account fastmail --last 100`.
 
-`sort-live` always moves mail, even with `dry_run: true` in `config.yaml`.
+`sort-live` always moves mail, even with `dry_run: true` in `config.yaml`. A
+move that fails doesn't stop the run: failed messages are listed at the end and
+the command exits with an error.
 
 **Learning from your moves.** Before sorting, `sort-live` looks for mail you
 moved since the last run. Moving one message from a sender into a folder files
 all their mail there from then on: the rule lands in
-`rules/personal/learned.yaml`, which you can edit. Moves to Archive teach
-nothing, nor does mail that failed DMARC (it may be forged). On the first run,
-folders are tracked from their current end, so only moves made after that run
-count.
+`rules/personal/learned.yaml`, which you can edit. Moves to Archive (or
+Unsubscribe) teach nothing, nor does mail that failed DMARC (it may be forged).
+On the first run, folders are tracked from their current end, so only moves made
+after that run count.
 
 ## Software Architecture
 
 The numbers are the suggested reading path: start at **(1)** and follow them to
 understand the code.
 
-How one message flows through `src/`:
+How one message flows through `src/` when it is sorted:
 
 ```
 imap.ts         fetch the message
@@ -82,6 +84,15 @@ imap.ts         fetch the message
   → auth.ts     is the sender real?
   → pipeline.ts decide on a folder, using rules.ts
   → executor.ts move it
+```
+
+And when you moved it yourself (at the start of `sort-live`):
+
+```
+learn.ts           scan each folder for mail that arrived since the last run
+  → move-tracker.ts was it somewhere else before? Then you moved it.
+  → learner.ts      turn the move into a sender rule
+  → learn.ts        save it to rules/personal/learned.yaml
 ```
 
 **Documentation**
@@ -109,8 +120,9 @@ imap.ts         fetch the message
 - `/rules/` - Hard-coded sorting rules. This folder only contains .yaml files
 - `/rules/community/defaults.yaml` - Built-in rules for receipts, notifications
   and newsletters **(9)**
-- `/rules/personal/` - Your own rules, which win over the built-in ones (you
-  create it, not in git)
+- `/rules/personal/` - Your own rules, which win over the built-in ones (not in
+  git). `sort-live` writes what it learns from your moves to `learned.yaml`; you
+  can edit it or add your own files next to it
 
 **Code**
 
@@ -134,11 +146,12 @@ imap.ts         fetch the message
   message **(10)**
 - `/src/imap.ts` - The only code that talks to the mail server. Deliberately
   cannot delete or send **(11)**
-- `/src/move-tracker.ts` - Remembers in SQLite where we put each message, to
-  recognize your moves later **(12)**
-- `/src/learn.ts` - Finds the messages you moved and saves what they teach
-- `/src/learner.ts` - Turns one of your moves into a sender rule (pure)
-- `/src/audit.ts` - Tamper-evident log of every action **(13)**
+- `/src/move-tracker.ts` - Remembers in SQLite where each message was last seen,
+  and how far each folder was scanned **(12)**
+- `/src/learn.ts` - Finds the messages you moved and saves the rules they teach
+  **(13)**
+- `/src/learner.ts` - Turns one of your moves into a sender rule (pure) **(14)**
+- `/src/audit.ts` - Tamper-evident log of every action **(15)**
 - `/src/config.ts` - Parses and validates `config.yaml`
 - `/src/create-folders.ts` - Creates missing folders and logs them
 - `/src/util.ts` - Small shared helper
@@ -151,6 +164,7 @@ imap.ts         fetch the message
 - `/test/defaults.test.ts` - Tests the built-in rules in `defaults.yaml`
 - `/test/imap-move.test.ts` - Tests that mail servers without MOVE support are
   refused
+- `/test/learn.test.ts` - Your moves as examples, good to read next to **(13)**
 - `/test/fixtures.ts` - Helpers to build test messages
 - `/test/integration/imap.test.ts` - Tests `imap.ts` against a real mail server
   in Docker
