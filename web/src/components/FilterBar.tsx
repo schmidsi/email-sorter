@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
+import { splitAccounts } from '@/lib/accounts';
 import { fetchAccounts, fetchRuns } from '@/lib/api';
 import { useData } from '@/lib/data';
 import type { Filters } from '@/lib/filters';
@@ -43,10 +44,12 @@ export function FilterBar({ fields, filters, set, path }: Props) {
     version,
   ).data;
 
+  const { current, earlier } = splitAccounts(accounts ?? []);
+
   const options = (field: Field): readonly Option[] => {
     if (field.kind === 'select') return field.options;
     if (field.kind === 'account')
-      return (accounts ?? []).map((a) => [a.account, a.account] as const);
+      return current.map((a) => [a.account, a.account] as const);
     if (field.kind === 'run')
       return [
         ['last', 'last run'],
@@ -80,6 +83,13 @@ export function FilterBar({ fields, filters, set, path }: Props) {
                   {label}
                 </option>
               ))}
+              {field.kind === 'account' && earlier.length > 0 && (
+                <optgroup label="Earlier names">
+                  {earlier.map((a) => (
+                    <option key={a.account}>{a.account}</option>
+                  ))}
+                </optgroup>
+              )}
             </Select>
           )}
         </label>
