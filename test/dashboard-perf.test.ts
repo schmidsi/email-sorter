@@ -73,6 +73,7 @@ test('a 25,000-line log is read once; later requests read nothing and are fast',
     personalDir: join(root, 'p'),
     communityDir: join(root, 'c'),
     auditPath,
+    requestsDir: join(root, 'requests'),
   });
   const get = async (path: string) => (await app.request(path)).json();
 

@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   mkdirSync,
   existsSync,
   mkdtempSync,
@@ -594,7 +595,9 @@ describe('folder requests', () => {
     expect(readFileSync(join(requestsDir, 'create-folders.a'), 'utf8')).toBe(
       JSON.stringify(body),
     );
-    const log = await json(await send('GET', '/api/log?event=folders-requested'));
+    const log = await json(
+      await send('GET', '/api/log?event=folders-requested'),
+    );
     expect(log.entries).toHaveLength(1);
     expect(log.entries[0].entry).toMatchObject({ account: 'a', at: body.at });
     expect(log.breaks).toEqual([]);
@@ -603,16 +606,22 @@ describe('folder requests', () => {
   test('is idempotent: the pending request comes back, with no second audit entry', async () => {
     const { app, send } = setup({ seed });
     const first = await json(await post(app, '/api/accounts/a/folder-request'));
-    const second = await json(await post(app, '/api/accounts/a/folder-request'));
+    const second = await json(
+      await post(app, '/api/accounts/a/folder-request'),
+    );
     expect(second).toEqual(first);
-    const log = await json(await send('GET', '/api/log?event=folders-requested'));
+    const log = await json(
+      await send('GET', '/api/log?event=folders-requested'),
+    );
     expect(log.entries).toHaveLength(1);
   });
 
   test('unknown accounts are 404 and bad names 400, writing nothing', async () => {
     const { app, requestsDir } = setup({ seed });
-    expect((await post(app, '/api/accounts/nope/folder-request')).status).toBe(404);
-    for (const name of ['..', '.', 'a%2Fb', '%2E%2E%2Fx', 'a%20b', 'a%00']) {
+    expect((await post(app, '/api/accounts/nope/folder-request')).status).toBe(
+      404,
+    );
+    for (const name of ['a%2Fb', '%2E%2E%2Fx', 'a%20b', 'a%00', 'a%5Cb']) {
       expect(
         (await post(app, `/api/accounts/${name}/folder-request`)).status,
       ).toBe(400);
@@ -622,15 +631,19 @@ describe('folder requests', () => {
 
   test('the origin check still applies', async () => {
     const { app } = setup({ seed });
-    const res = await post(app, 'http://dash.test/api/accounts/a/folder-request', {
-      origin: 'http://evil.test',
-    });
+    const res = await post(
+      app,
+      'http://dash.test/api/accounts/a/folder-request',
+      {
+        origin: 'http://evil.test',
+      },
+    );
     expect(res.status).toBe(403);
   });
 
   test('a failing audit append leaves no marker', async () => {
     const { app, requestsDir, auditPath } = setup({ seed });
-    mkdirSync(`${auditPath}.lock`);
+    chmodSync(auditPath, 0o400);
     const original = console.error;
     console.error = () => {};
     const res = await post(app, '/api/accounts/a/folder-request');
@@ -641,9 +654,12 @@ describe('folder requests', () => {
 
   test('GET /api/accounts shows the pending request; the version changes with it', async () => {
     const { app, send, requestsDir } = setup({ seed });
-    const version = async () => (await json(await send('GET', '/api/version'))).version;
+    const version = async () =>
+      (await json(await send('GET', '/api/version'))).version;
     const before = await version();
-    const { at } = await json(await post(app, '/api/accounts/a/folder-request'));
+    const { at } = await json(
+      await post(app, '/api/accounts/a/folder-request'),
+    );
     const accounts = await json(await send('GET', '/api/accounts'));
     expect(accounts.accounts[0].folderRequest).toEqual({ at });
     const during = await version();

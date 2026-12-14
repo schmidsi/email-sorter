@@ -94,6 +94,11 @@ export interface SenderRow {
     ruleId: string;
     count: number;
   }[];
+  /**
+   * The owner replied to this address. `at` is the earliest known reply (any
+   * account, or the filtered account); absent if its date is unknown.
+   */
+  readonly replied?: { readonly at?: string };
 }
 
 export interface AccountRow {
@@ -149,6 +154,8 @@ export interface SenderFilter {
   /** Senders with at least one message sorted to this folder. */
   readonly folder?: string;
   readonly sort?: 'count' | 'last';
+  /** Only senders the owner has (yes) or has not (no) replied to. */
+  readonly replied?: 'yes' | 'no';
 }
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -201,6 +208,11 @@ export class LogIndex {
   >();
   private readonly latestWarnings = new Map<string, WarningRow>();
   /** Per account ("" = all accounts): sender → aggregate. */
+  /** Per account ("" = all): lowercase address → the owner's first reply. */
+  private readonly repliedByScope = new Map<
+    string,
+    Map<string, { at?: string }>
+  >();
   private readonly sendersByScope = new Map<string, Map<string, SenderAgg>>();
   private readonly usage = new Map<string, { matches: number; last: string }>();
   private lastRun: string | undefined;
@@ -333,6 +345,7 @@ export class LogIndex {
     nextOffset: number | null;
   } {
     const { q, folder, sort = 'count', limit, offset = 0 } = filter;
+    const replies = this.repliedByScope.get(filter.account ?? '');
     const needle = q?.toLowerCase();
     const matching = [
       ...(this.sendersByScope.get(filter.account ?? '')?.values() ?? []),
@@ -340,7 +353,10 @@ export class LogIndex {
       .filter(
         (s) =>
           (needle === undefined || s.sender.includes(needle)) &&
-          (folder === undefined || (s.folders[folder] ?? 0) > 0),
+          (folder === undefined || (s.folders[folder] ?? 0) > 0) &&
+          (filter.replied === undefined ||
+            replies?.has(s.sender.toLowerCase()) ===
+              (filter.replied === 'yes')),
       )
       .toSorted((a, b) =>
         sort === 'last'
@@ -349,7 +365,9 @@ export class LogIndex {
       );
     const page = matching.slice(offset, offset + limit);
     return {
-      senders: page.map(senderRow),
+      senders: page.map((agg) =>
+        senderRow(agg, replies?.get(agg.sender.toLowerCase())),
+      ),
       nextOffset: offset + limit < matching.length ? offset + limit : null,
     };
   }
@@ -404,6 +422,8 @@ export class LogIndex {
         return this.finishRun(entry);
       case 'warning':
         return this.warn(line, entry);
+      case 'replied':
+        return this.reply(entry);
       case 'create-folder':
         if (typeof account === 'string')
           this.account(account).created.push({
@@ -540,6 +560,24 @@ export class LogIndex {
     this.account(account).warnings.set(warning, row);
   }
 
+  private reply(entry: Fields): void {
+    const { account, to, replied_at: repliedAt } = entry;
+    if (typeof account !== 'string' || typeof to !== 'string') return;
+    const at = typeof repliedAt === 'string' ? repliedAt : undefined;
+    for (const scope of ['', account]) {
+      let replies = this.repliedByScope.get(scope);
+      if (replies === undefined) {
+        replies = new Map();
+        this.repliedByScope.set(scope, replies);
+      }
+      const address = to.toLowerCase();
+      const known = replies.get(address)?.at;
+      const earliest =
+        known === undefined || (at !== undefined && at < known) ? at : known;
+      replies.set(address, earliest === undefined ? {} : { at: earliest });
+    }
+  }
+
   private sender(
     scope: string,
     row: MessageRow,
@@ -618,7 +656,7 @@ function runRow({ row, tally }: RunState): RunRow {
   return { ...(row as RunRow), tally };
 }
 
-function senderRow(agg: SenderAgg): SenderRow {
+function senderRow(agg: SenderAgg, replied?: { at?: string }): SenderRow {
   return {
     sender: agg.sender,
     count: agg.count,
@@ -627,6 +665,7 @@ function senderRow(agg: SenderAgg): SenderRow {
     firstSeen: agg.firstSeen,
     lastSeen: agg.lastSeen,
     rules: [...agg.rules.values()],
+    ...(replied !== undefined && { replied }),
   };
 }
 

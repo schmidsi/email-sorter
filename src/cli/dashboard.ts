@@ -1,5 +1,5 @@
 // Usage: npm run dashboard [-- --host ADDR] [--port N] [--personal DIR]
-//        [--community DIR] [--audit FILE] [--web DIR]
+//        [--community DIR] [--audit FILE] [--requests DIR] [--web DIR]
 // Serves the dashboard: the audit log and the personal rules. It never reads
 // config.yaml and never imports the mailbox code, so it holds no IMAP secrets.
 // There is no login: bind it to localhost, or put a reverse proxy with
@@ -17,6 +17,7 @@ const { values } = parseArgs({
     personal: { type: 'string', default: 'rules/personal' },
     community: { type: 'string', default: 'rules/community' },
     audit: { type: 'string', default: 'data/audit.jsonl' },
+    requests: { type: 'string', default: 'data/requests' },
     web: { type: 'string', default: 'web/dist' },
   },
 });
@@ -29,6 +30,7 @@ const app = createDashboard({
   personalDir: values.personal,
   communityDir: values.community,
   auditPath: values.audit,
+  requestsDir: values.requests,
   webDir: values.web,
 });
 serve({ fetch: app.fetch, hostname: values.host, port }, (info) =>

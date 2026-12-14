@@ -742,7 +742,10 @@ describe('replied senders', () => {
     decision(2, { from: 'y@example.com' }),
     decision(3, { from: 'z@example.com', account: 'b' }),
     replied('X@Example.com'),
-    replied('x@example.com', { account: 'b', replied_at: '2026-11-10T09:00:00.000Z' }),
+    replied('x@example.com', {
+      account: 'b',
+      replied_at: '2026-11-10T09:00:00.000Z',
+    }),
     replied('y@example.com', { replied_at: undefined }),
     replied('ghost@example.com'),
   ]);
@@ -767,9 +770,9 @@ describe('replied senders', () => {
   });
 
   test('replied=yes|no filters, and an address with no mail makes no row', () => {
-    const names = (replied: 'yes' | 'no') =>
+    const names = (wanted: 'yes' | 'no') =>
       index
-        .senders({ limit: 9, replied })
+        .senders({ limit: 9, replied: wanted })
         .senders.map((s) => s.sender)
         .toSorted((a, b) => a.localeCompare(b));
     expect(names('yes')).toEqual(['x@example.com', 'y@example.com']);
@@ -778,7 +781,10 @@ describe('replied senders', () => {
   });
 
   test('a reply recorded before the mail still shows once the mail is sorted', () => {
-    const early = build([replied('x@example.com'), decision(1, { from: 'x@example.com' })]);
+    const early = build([
+      replied('x@example.com'),
+      decision(1, { from: 'x@example.com' }),
+    ]);
     expect(early.senders({ limit: 9 }).senders[0]!.replied).toBeDefined();
   });
 

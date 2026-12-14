@@ -12,6 +12,13 @@ import type {
   SenderRow,
   SummaryResponse,
 } from './log-index.ts';
+import {
+  isAccountName,
+  type FolderRequest,
+  listFolderRequests,
+  readFolderRequest,
+  writeFolderRequest,
+} from './folder-requests.ts';
 import { LogReader } from './log-reader.ts';
 import { previewRule, type RulePreview } from './rule-preview.ts';
 import {
@@ -28,6 +35,7 @@ export type {
   MessageRow,
   RuleInput,
   RulePreview,
+  FolderRequest,
   RuleView,
   RunRow,
   SenderRow,
@@ -38,6 +46,8 @@ export interface DashboardDeps {
   readonly personalDir: string;
   readonly communityDir: string;
   readonly auditPath: string;
+  /** Where folder requests are recorded for the sorter to pick up. */
+  readonly requestsDir: string;
   /** Built frontend. Served only if the directory exists. */
   readonly webDir?: string;
 }
@@ -88,9 +98,15 @@ export interface SendersResponse {
   readonly nextOffset: number | null;
 }
 
+/** An account, and whether the dashboard asked to create its folders. */
+export interface AccountWithRequest extends AccountRow {
+  /** A pending request that the sorter creates the folders on its next run. */
+  readonly folderRequest?: { readonly at: string };
+}
+
 /** Response of `GET /api/accounts`. */
 export interface AccountsResponse {
-  readonly accounts: readonly AccountRow[];
+  readonly accounts: readonly AccountWithRequest[];
 }
 
 /** Response of `GET /api/version`: changes when the log or a rule file does. */
@@ -111,7 +127,7 @@ const MAX_LIMIT = 500;
  * and edits personal rules; it has no mailbox access.
  */
 export function createDashboard(deps: DashboardDeps): Hono {
-  const { personalDir, communityDir, auditPath, webDir } = deps;
+  const { personalDir, communityDir, auditPath, requestsDir, webDir } = deps;
   const audit = AuditLog.open(auditPath);
   const store = new RuleStore({ personalDir, communityDir, audit });
   const app = new Hono();
@@ -138,6 +154,7 @@ export function createDashboard(deps: DashboardDeps): Hono {
         return c.json<ErrorResponse>({ error: 'cross-origin request' }, 403);
       if (
         c.req.method !== 'DELETE' &&
+        !c.req.path.endsWith('/folder-request') &&
         !c.req.header('content-type')?.startsWith('application/json')
       )
         return c.json<ErrorResponse>({ error: 'expected JSON' }, 415);
@@ -202,11 +219,13 @@ export function createDashboard(deps: DashboardDeps): Hono {
   );
 
   app.get('/api/senders', (c) => {
-    const { limit, offset, sort, q, account, folder } = c.req.query();
+    const { limit, offset, sort, q, account, folder, replied } = c.req.query();
     const max = parseCount(limit ?? String(DEFAULT_LIMIT));
     const skip = Number(offset ?? 0);
     if (max === undefined || !Number.isInteger(skip) || skip < 0)
       return bad(c, 'limit must be positive and offset zero or more');
+    if (replied !== undefined && replied !== 'yes' && replied !== 'no')
+      return bad(c, 'replied must be yes or no');
     if (sort !== undefined && sort !== 'count' && sort !== 'last')
       return bad(c, 'sort must be count or last');
     return c.json<SendersResponse>(
@@ -214,18 +233,54 @@ export function createDashboard(deps: DashboardDeps): Hono {
         limit: Math.min(max, MAX_LIMIT),
         offset: skip,
         ...pick({ q, account, folder }),
+        ...(replied !== undefined && { replied }),
         ...(sort !== undefined && { sort: sort === 'last' ? 'last' : 'count' }),
       }),
     );
   });
 
-  app.get('/api/accounts', (c) =>
-    c.json<AccountsResponse>({ accounts: reader.refresh().accounts() }),
-  );
+  app.get('/api/accounts', (c) => {
+    const pending = new Map(
+      listFolderRequests(requestsDir).map((r) => [r.account, r.at]),
+    );
+    return c.json<AccountsResponse>({
+      accounts: reader
+        .refresh()
+        .accounts()
+        .map((account) => {
+          const at = pending.get(account.account);
+          return at === undefined
+            ? account
+            : { ...account, folderRequest: { at } };
+        }),
+    });
+  });
+
+  // No body and no content type needed: the Origin check still applies.
+  app.post('/api/accounts/:account/folder-request', (c) => {
+    const account = c.req.param('account');
+    if (!isAccountName(account)) return bad(c, 'not a valid account name');
+    if (
+      !reader
+        .refresh()
+        .accounts()
+        .some((a) => a.account === account)
+    )
+      return c.json<ErrorResponse>({ error: 'no such account' }, 404);
+    const pending = readFolderRequest(requestsDir, account);
+    if (pending !== undefined) return c.json<FolderRequest>(pending);
+    const now = new Date();
+    audit.append({
+      event: 'folders-requested',
+      at: now.toISOString(),
+      account,
+    });
+    return c.json<FolderRequest>(writeFolderRequest(requestsDir, account, now));
+  });
 
   app.get('/api/version', (c) =>
     c.json<VersionResponse>({
-      version: version(auditPath, [personalDir, communityDir]),
+      version: version(auditPath, [personalDir, communityDir, requestsDir]),
     }),
   );
 
@@ -327,7 +382,7 @@ function version(auditPath: string, ruleDirs: readonly string[]): string {
   for (const dir of ruleDirs)
     if (existsSync(dir))
       for (const file of readdirSync(dir).toSorted())
-        if (file.endsWith('.yaml'))
+        if (file.endsWith('.yaml') || file.startsWith('create-folders.'))
           parts.push(`${file}:${fileState(join(dir, file))}`);
   return createHash('sha1').update(parts.join('|')).digest('hex').slice(0, 16);
 }
