@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
+import { createRequestedFolders } from '../create-folders.ts';
 import { sortInbox } from '../sort.ts';
 import { ImapMailbox } from '../imap.ts';
 import { learnFromMoves, startTracking } from '../learn.ts';
@@ -76,6 +77,18 @@ for (const account of accounts) {
         ...(values.all ? { all: true } : { last }),
       },
       async (runAudit) => {
+        if (tracker !== undefined) {
+          const created = await createRequestedFolders(
+            mailbox,
+            account.name,
+            runAudit,
+            'data/requests',
+          );
+          if (created !== undefined)
+            console.log(
+              `${account.name}: requested folders: ${created.length === 0 ? 'none missing' : `created ${created.join(', ')}`}`,
+            );
+        }
         if (tracker === undefined) {
           await mailbox
             .checkFolders()
@@ -83,7 +96,8 @@ for (const account of accounts) {
               console.warn(`warning: ${error.message} (dry run: not created)`),
             );
         } else {
-          // A live run needs every folder: `npm run create-folders` creates them.
+          // A live run needs every folder: `npm run create-folders` or a request
+          // from the dashboard creates them.
           await mailbox.checkFolders();
         }
         if (!mailbox.movesInBatches) {

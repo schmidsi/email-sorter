@@ -1,11 +1,14 @@
 // Usage: npm run create-folders [-- --account NAME] [--config config.yaml]
-// Creates the configured folders that are missing in each account. Touches
-// nothing else.
+// Creates the configured folders that are missing in each account, which also
+// settles a folder request from the dashboard. Touches nothing else.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
-import { createMissingFolders } from '../create-folders.ts';
+import {
+  clearFolderRequest,
+  createMissingFolders,
+} from '../create-folders.ts';
 import { ImapMailbox } from '../imap.ts';
 
 const { values } = parseArgs({
@@ -29,6 +32,7 @@ for (const account of accounts) {
   const mailbox = await ImapMailbox.connect(account);
   try {
     const created = await createMissingFolders(mailbox, account.name, audit);
+    clearFolderRequest('data/requests', account.name);
     console.log(
       `${account.name}: ${created.length === 0 ? 'no folders missing' : `created ${created.join(', ')}`}`,
     );
