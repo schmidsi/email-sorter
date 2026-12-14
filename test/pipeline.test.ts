@@ -326,7 +326,7 @@ describe('decide', () => {
       expect(
         decide(message({ from: 'friend@shop.com' }), unauthenticated, ctx)
           .reason,
-      ).toMatchObject({ kind: 'rule', ruleId: 'c-receipts' });
+      ).toEqual({ kind: 'default' });
     });
 
     test('your own rules still win', () => {

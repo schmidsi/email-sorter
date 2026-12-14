@@ -62,6 +62,7 @@ export type DecisionReason =
   | { readonly kind: 'forged-brand'; readonly brand: string }
   | { readonly kind: 'display-name-address'; readonly address: string }
   | { readonly kind: 'display-name-brand'; readonly brand: string }
+  | { readonly kind: 'replied' }
   | { readonly kind: 'default' };
 
 export interface Decision {

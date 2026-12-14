@@ -15,13 +15,15 @@ export interface PipelineContext {
    * mail from them is spam.
    */
   readonly protectedBrands: readonly string[];
+  /** Addresses the user wrote to (from Sent, lowercase): always the inbox. */
+  readonly repliedTo?: ReadonlySet<string>;
 }
 
 /**
  * Decide where a message goes. Pure: same input, same decision.
  * Order: forged brand → authenticated personal rules → display-name checks →
- * remaining personal rules → community rules (including the default pack) →
- * Inbox.
+ * remaining personal rules → people the user wrote to (Inbox) → community
+ * rules (including the default pack) → Inbox.
  */
 export function decide(
   message: Message,
@@ -50,8 +52,14 @@ export function decide(
   );
   if (suspicious !== undefined) return suspicious;
 
-  const rule =
-    personal ?? findMatchingRule(context.communityRules, message, auth);
+  if (personal !== undefined) return ruleDecision(personal);
+
+  // Someone the user wrote to beats community rules, unless the mail failed
+  // DMARC and may be forged.
+  if (context.repliedTo?.has(message.from) && auth.dmarc !== 'fail')
+    return { folder: 'inbox', reason: { kind: 'replied' } };
+
+  const rule = findMatchingRule(context.communityRules, message, auth);
   if (rule !== undefined) return ruleDecision(rule);
 
   return { folder: 'inbox', reason: { kind: 'default' } };

@@ -136,7 +136,10 @@ for (const account of accounts) {
         return sortInbox(
           mailbox,
           account,
-          loadContext(),
+          {
+            ...loadContext(),
+            repliedTo: tracker?.repliedTo(account.name) ?? new Set(),
+          },
           runAudit,
           last,
           tracker && { mailbox, tracker },
