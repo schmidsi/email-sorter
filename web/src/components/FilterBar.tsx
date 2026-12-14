@@ -12,7 +12,14 @@ type Option = readonly [value: string, label: string];
 
 export type Field =
   | { key: string; label: string; kind: 'text'; mono?: boolean }
-  | { key: string; label: string; kind: 'select'; options: readonly Option[] }
+  | {
+      key: string;
+      label: string;
+      kind: 'select';
+      options: readonly Option[];
+      /** What the empty value means. Defaults to "all". */
+      any?: string;
+    }
   | { key: string; label: string; kind: 'account' | 'run' };
 
 interface Props {
@@ -61,7 +68,9 @@ export function FilterBar({ fields, filters, set, path }: Props) {
               onChange={(e) => set({ [field.key]: e.target.value })}
               className="max-w-64"
             >
-              <option value="">all</option>
+              <option value="">
+                {field.kind === 'select' ? (field.any ?? 'all') : 'all'}
+              </option>
               {options(field).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}

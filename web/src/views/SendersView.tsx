@@ -25,10 +25,8 @@ const FIELDS: readonly Field[] = [
     key: 'sort',
     label: 'Sort by',
     kind: 'select',
-    options: [
-      ['count', 'most mail'],
-      ['last', 'latest mail'],
-    ],
+    any: 'most mail',
+    options: [['last', 'latest mail']],
   },
 ];
 
