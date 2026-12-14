@@ -35,6 +35,12 @@ export class MoveTracker {
       placed_by TEXT NOT NULL CHECK (placed_by IN ('system', 'user')),
       placed_at TEXT NOT NULL,
       PRIMARY KEY (account, message_key)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS folder_scans (
+      account TEXT NOT NULL,
+      folder TEXT NOT NULL,
+      last_uid INTEGER NOT NULL,
+      PRIMARY KEY (account, folder)
     ) STRICT`);
     return new MoveTracker(db);
   }
@@ -65,6 +71,24 @@ export class MoveTracker {
       placedBy: row.placed_by as PlacedBy,
       placedAt: new Date(row.placed_at as string),
     };
+  }
+
+  /** The highest UID already scanned in a folder; 0 if none. */
+  lastUid(account: string, folder: keyof FolderMap): number {
+    const row = this.#db
+      .prepare(
+        'SELECT last_uid FROM folder_scans WHERE account = ? AND folder = ?',
+      )
+      .get(account, folder);
+    return row === undefined ? 0 : Number(row.last_uid);
+  }
+
+  setLastUid(account: string, folder: keyof FolderMap, uid: number): void {
+    this.#db
+      .prepare(
+        'INSERT OR REPLACE INTO folder_scans (account, folder, last_uid) VALUES (?, ?, ?)',
+      )
+      .run(account, folder, uid);
   }
 
   close(): void {
