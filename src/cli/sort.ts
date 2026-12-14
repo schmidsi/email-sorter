@@ -5,8 +5,7 @@
 // moves nothing and covers every account. A live run moves mail to its folder
 // and must name one account. It first learns from the moves you made since
 // the last run (rules/personal/learned.yaml), so they apply right away.
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { AuditLog } from '../audit.ts';
 import { parseConfig } from '../config.ts';
@@ -14,7 +13,8 @@ import { sortInbox } from '../sort.ts';
 import { ImapMailbox } from '../imap.ts';
 import { learnFromMoves, startTracking } from '../learn.ts';
 import { MoveTracker } from '../move-tracker.ts';
-import { parseRules, selectLanguages, type Rule } from '../rules.ts';
+import { loadRules } from '../rule-store.ts';
+import { selectLanguages } from '../rules.ts';
 
 const { values } = parseArgs({
   options: {
@@ -32,16 +32,6 @@ if (values.live && values.account === undefined)
   throw new Error('--live needs --account NAME');
 
 const config = parseConfig(readFileSync(values.config, 'utf8'), process.env);
-
-function loadRules(dir: string, source: string): Rule[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((file) => file.endsWith('.yaml'))
-    .toSorted()
-    .flatMap((file) =>
-      parseRules(readFileSync(join(dir, file), 'utf8'), `${source}/${file}`),
-    );
-}
 
 const loadContext = () => ({
   personalRules: selectLanguages(
