@@ -1,70 +1,62 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import type { RuleView } from '../../../src/dashboard.ts';
+import type { RuleWithUsage } from '../../../src/dashboard.ts';
+import { Mono, Time } from '@/components/bits';
 import { Button } from '@/components/ui/button';
-import { deleteRule, fetchRules } from '@/lib/api';
-import { Link } from '@/lib/router';
-import { matchSummary } from '@/lib/rules';
+import { deleteRule } from '@/lib/api';
+import { useData } from '@/lib/data';
+import { toSearch } from '@/lib/filters';
+import { useLocation, Link } from '@/lib/router';
+import { overrideForm } from '@/lib/rule-draft';
+import { matchSummary, type RuleForm } from '@/lib/rules';
 import { cn } from '@/lib/utils';
 import { RuleEditor } from './RuleEditor';
 
-const COLUMNS = ['Id', 'File', 'Match', 'Auth', 'Action', 'Learned', ''];
+const COLUMNS = ['Id', 'File', 'Match', 'Auth', 'Action', 'Used', ''];
 
-/** What is open: nothing, the new-rule form, or one rule's edit form. */
-type Editing = 'new' | RuleView | null;
+/** What is open: nothing, the new-rule form, or one rule's form. */
+type Editing =
+  | { kind: 'new' }
+  | { kind: 'edit'; rule: RuleWithUsage }
+  | { kind: 'override'; rule: RuleWithUsage; form: RuleForm }
+  | null;
 
-export function RulesView({ search }: { search: string }) {
-  const params = new URLSearchParams(search);
+export function RulesView() {
+  const { rules } = useData();
+  const params = new URLSearchParams(useLocation().search);
   const target = `${params.get('source')}/${params.get('id')}`;
-  const [rules, setRules] = useState<readonly RuleView[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-
-  const reload = () =>
-    void fetchRules().then(setRules, (e: Error) => setError(e.message));
-  useEffect(reload, []);
-
-  const done = () => {
-    setEditing(null);
-    reload();
-  };
-  const personal = rules?.filter((r) => r.editable) ?? [];
-  const community = rules?.filter((r) => !r.editable) ?? [];
+  const done = () => setEditing(null);
+  const personal = rules.filter((r) => r.editable);
+  const community = rules.filter((r) => !r.editable);
+  const common = { target, editing, setEditing, done };
   return (
     <div className="space-y-12">
       <section className="space-y-6">
         <div className="flex items-baseline justify-between">
           <h1 className="text-2xl font-semibold">Rules</h1>
           {editing === null && (
-            <Button onClick={() => setEditing('new')}>New rule</Button>
+            <Button onClick={() => setEditing({ kind: 'new' })}>
+              New rule
+            </Button>
           )}
         </div>
-        {editing === 'new' && (
-          <RuleEditor onDone={done} onCancel={() => setEditing(null)} />
+        {editing?.kind === 'new' && (
+          <RuleEditor onDone={done} onCancel={done} />
         )}
-        {error && <p role="alert">Error: {error}</p>}
-        {rules !== null && (
-          <RuleTable
-            rules={personal}
-            target={target}
-            editing={editing}
-            setEditing={setEditing}
-            done={done}
-            empty="No personal rules yet."
-          />
-        )}
+        <RuleTable
+          rules={personal}
+          empty="No personal rules yet."
+          {...common}
+        />
       </section>
       {community.length > 0 && (
         <section className="space-y-4 text-muted-foreground">
           <h2 className="text-lg font-semibold">Community rules</h2>
-          <p className="text-sm">Read-only. Your personal rules win.</p>
-          <RuleTable
-            rules={community}
-            target={target}
-            editing={null}
-            setEditing={setEditing}
-            done={done}
-            empty=""
-          />
+          <p className="text-sm">
+            Read-only. Your personal rules win. Override copies one into your
+            own rules.
+          </p>
+          <RuleTable rules={community} empty="" {...common} />
         </section>
       )}
     </div>
@@ -72,7 +64,7 @@ export function RulesView({ search }: { search: string }) {
 }
 
 interface TableProps {
-  rules: readonly RuleView[];
+  rules: readonly RuleWithUsage[];
   target: string;
   editing: Editing;
   setEditing: (editing: Editing) => void;
@@ -88,27 +80,32 @@ function RuleTable({
   done,
   empty,
 }: TableProps) {
+  const { rules: all } = useData();
   const highlighted = useRef<HTMLTableRowElement>(null);
+  const scrolled = useRef('');
   useEffect(() => {
-    highlighted.current?.scrollIntoView({ block: 'center' });
+    if (highlighted.current && scrolled.current !== target) {
+      scrolled.current = target;
+      highlighted.current.scrollIntoView({ block: 'center' });
+    }
   }, [target, rules]);
 
   if (rules.length === 0) return <p className="text-sm">{empty}</p>;
   return (
     <table className="w-full table-fixed border-collapse text-[13px]">
       <colgroup>
-        <col className="w-52" />
-        <col className="w-32" />
+        <col className="w-48" />
+        <col className="w-28" />
         <col />
-        <col className="w-16" />
+        <col className="w-14" />
         <col className="w-28" />
         <col className="w-28" />
         <col className="w-44" />
       </colgroup>
       <thead>
         <tr className="border-b border-current text-left">
-          {COLUMNS.map((c) => (
-            <th key={c} className="py-1.5 pr-3 font-semibold first:pl-2">
+          {COLUMNS.map((c, i) => (
+            <th key={i} className="py-1.5 pr-3 font-semibold first:pl-2">
               {c}
             </th>
           ))}
@@ -117,6 +114,8 @@ function RuleTable({
       <tbody>
         {rules.map((rule) => {
           const isTarget = `${rule.source}/${rule.id}` === target;
+          const open =
+            editing !== null && editing.kind !== 'new' && editing.rule === rule;
           return (
             <Fragment key={rule.source + rule.id}>
               <tr
@@ -129,15 +128,19 @@ function RuleTable({
               >
                 <td
                   className={cn(
-                    'border-l-4 border-transparent py-1.5 pr-3 pl-2 font-mono text-xs break-all',
+                    'border-l-4 border-transparent py-1.5 pr-3 pl-2',
                     isTarget && 'border-foreground',
                   )}
                 >
-                  {rule.id}
+                  <Mono text={rule.id} />
                 </td>
                 <td className="py-1.5 pr-3">
                   {rule.file}
-                  {rule.file === 'learned.yaml' && ' (learned)'}
+                  {rule.learned && (
+                    <div className="text-xs">
+                      learned <Time iso={rule.learned} />
+                    </div>
+                  )}
                 </td>
                 <td className="py-1.5 pr-3">
                   <Match rule={rule} />
@@ -146,21 +149,41 @@ function RuleTable({
                   {rule.requireAuth ? 'yes' : 'no'}
                 </td>
                 <td className="py-1.5 pr-3">{rule.action}</td>
-                <td className="py-1.5 pr-3 font-mono text-xs">
-                  {rule.learned?.slice(0, 10) ?? ''}
+                <td className="py-1.5 pr-3 text-xs">
+                  {rule.matches === 0 ? (
+                    'never'
+                  ) : (
+                    <>
+                      {rule.matches}x
+                      <div>
+                        last <Time iso={rule.lastMatched} />
+                      </div>
+                    </>
+                  )}
                 </td>
                 <td className="py-1.5">
-                  <Actions rule={rule} setEditing={setEditing} done={done} />
+                  <Actions
+                    rule={rule}
+                    setEditing={setEditing}
+                    done={done}
+                    ids={all.map((r) => r.id)}
+                  />
                 </td>
               </tr>
-              {editing !== null && editing !== 'new' && editing === rule && (
+              {open && (
                 <tr className="border-b border-border">
                   <td colSpan={COLUMNS.length} className="py-4">
-                    <RuleEditor
-                      rule={rule}
-                      onDone={done}
-                      onCancel={() => setEditing(null)}
-                    />
+                    {editing.kind === 'edit' ? (
+                      <RuleEditor rule={rule} onDone={done} onCancel={done} />
+                    ) : (
+                      editing.kind === 'override' && (
+                        <RuleEditor
+                          initial={editing.form}
+                          onDone={done}
+                          onCancel={done}
+                        />
+                      )
+                    )}
                   </td>
                 </tr>
               )}
@@ -172,7 +195,7 @@ function RuleTable({
   );
 }
 
-function Match({ rule }: { rule: RuleView }) {
+function Match({ rule }: { rule: RuleWithUsage }) {
   return (
     <ul className="space-y-0.5">
       {matchSummary(rule.match).map((part) => (
@@ -189,24 +212,49 @@ function Actions({
   rule,
   setEditing,
   done,
+  ids,
 }: {
-  rule: RuleView;
+  rule: RuleWithUsage;
   setEditing: (editing: Editing) => void;
   done: () => void;
+  ids: readonly string[];
 }) {
+  const { reloadRules } = useData();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const remove = () =>
-    deleteRule(rule).then(done, (e: Error) => setError(e.message));
+    deleteRule(rule).then(
+      () => {
+        reloadRules();
+        done();
+      },
+      (e: Error) => setError(e.message),
+    );
+  const log = `/${toSearch({ rule: rule.id, ruleSource: rule.source })}`;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Link href={`/log?${new URLSearchParams({ rule: rule.id })}`}>Log</Link>
+      <Link href={log}>Messages</Link>
+      {!rule.editable && (
+        <button
+          type="button"
+          className="underline underline-offset-2"
+          onClick={() =>
+            setEditing({
+              kind: 'override',
+              rule,
+              form: overrideForm(rule, ids),
+            })
+          }
+        >
+          Override
+        </button>
+      )}
       {rule.editable && !confirming && (
         <>
           <button
             type="button"
             className="underline underline-offset-2"
-            onClick={() => setEditing(rule)}
+            onClick={() => setEditing({ kind: 'edit', rule })}
           >
             Edit
           </button>

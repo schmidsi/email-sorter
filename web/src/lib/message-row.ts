@@ -70,10 +70,9 @@ export function outcome(row: MessageRow): string {
 }
 
 /** The auth verdict as one line. */
-export function authText(
-  auth: Readonly<Record<string, unknown>> | undefined,
-): string {
-  if (auth === undefined) return 'not recorded';
+export function authText(verdict: object | undefined): string {
+  if (verdict === undefined) return 'not recorded';
+  const auth = verdict as Readonly<Record<string, unknown>>;
   const checks = (['dkim', 'spf', 'dmarc'] as const)
     .filter((key) => auth[key] !== undefined)
     .map((key) => `${key} ${str(auth[key])}`);

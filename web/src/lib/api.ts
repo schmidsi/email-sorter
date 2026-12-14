@@ -1,9 +1,18 @@
 import type {
+  AccountsResponse,
   ErrorResponse,
+  LogEntry,
   LogResponse,
+  MessagesResponse,
   RuleInput,
+  RulePreview,
   RuleView,
+  RuleWithUsage,
   RulesResponse,
+  RunsResponse,
+  SendersResponse,
+  SummaryResponse,
+  VersionResponse,
 } from '../../../src/dashboard.ts';
 import { toSearch, type Filters } from './filters.ts';
 
@@ -27,14 +36,51 @@ async function request<T>(
   return data as T;
 }
 
-export const fetchLog = (filters: Filters, before?: number) =>
-  request<LogResponse>(
-    'GET',
-    `/api/log${toSearch(filters, before === undefined ? {} : { before })}`,
+const get = <T>(path: string, filters: Filters = {}, extra = {}) =>
+  request<T>('GET', `${path}${toSearch(filters, extra)}`);
+
+const page = (filters: Filters, limit: number) => ({
+  ...filters,
+  limit: String(limit),
+});
+
+export const fetchMessages = (f: Filters, limit: number, before?: number) =>
+  get<MessagesResponse>(
+    '/api/messages',
+    page(f, limit),
+    before === undefined ? {} : { before },
   );
 
+export const fetchLog = (f: Filters, limit: number, before?: number) =>
+  get<LogResponse>(
+    '/api/log',
+    page(f, limit),
+    before === undefined ? {} : { before },
+  );
+
+export const fetchSenders = (f: Filters, limit: number, offset = 0) =>
+  get<SendersResponse>('/api/senders', page(f, limit), { offset });
+
+export const fetchLogEntry = (line: number) =>
+  get<LogEntry>(`/api/log/${line}`);
+
+export const fetchRuns = () =>
+  get<RunsResponse>('/api/runs', { limit: '100' }).then((r) => r.runs);
+
+export const fetchSummary = (run?: string) =>
+  get<SummaryResponse>('/api/summary', run ? { run } : {});
+
+export const fetchAccounts = () =>
+  get<AccountsResponse>('/api/accounts').then((r) => r.accounts);
+
+export const fetchVersion = () =>
+  get<VersionResponse>('/api/version').then((r) => r.version);
+
 export const fetchRules = () =>
-  request<RulesResponse>('GET', '/api/rules').then((r) => r.rules);
+  get<RulesResponse>('/api/rules').then((r): RuleWithUsage[] => [...r.rules]);
+
+export const previewRule = (input: RuleInput) =>
+  request<RulePreview>('POST', '/api/rules/preview', input);
 
 const rulePath = ({ file, id }: RuleView) =>
   `/api/rules/${encodeURIComponent(file)}/${encodeURIComponent(id)}`;
