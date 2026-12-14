@@ -41,32 +41,49 @@ export function chainEntry(
 }
 
 /**
- * Check every line's hash and link, and report every break. After a bad line,
- * verification resyncs: an unparseable or self-inconsistent line is skipped; a
- * valid line with a wrong link starts a new chain.
+ * Checks lines one at a time, so a log can be verified as it grows. After a
+ * bad line, verification resyncs: an unparseable or self-inconsistent line is
+ * skipped; a valid line with a wrong link starts a new chain.
  */
-export function verifyChain(lines: readonly string[]): ChainResult {
-  let prev = GENESIS_HASH;
-  const breaks: ChainBreak[] = [];
-  for (const [index, line] of lines.entries()) {
+export class ChainVerifier {
+  readonly breaks: ChainBreak[] = [];
+  private prev = GENESIS_HASH;
+  private lines = 0;
+
+  /** Hash to link the next entry to. */
+  get lastHash(): string {
+    return this.prev;
+  }
+
+  push(line: string): void {
+    const number = ++this.lines;
     const entry = parseJson(line);
     if (entry === undefined) {
-      breaks.push({ line: index + 1, error: 'not valid JSON' });
-      continue;
+      this.breaks.push({ line: number, error: 'not valid JSON' });
+      return;
     }
     const { hash, ...rest } = entry;
     if (typeof hash !== 'string' || hash !== sha256(JSON.stringify(rest))) {
-      breaks.push({ line: index + 1, error: 'hash does not match the entry' });
-      continue;
+      this.breaks.push({
+        line: number,
+        error: 'hash does not match the entry',
+      });
+      return;
     }
-    if (rest.prev_hash !== prev)
-      breaks.push({
-        line: index + 1,
+    if (rest.prev_hash !== this.prev)
+      this.breaks.push({
+        line: number,
         error: 'prev_hash does not match the previous entry',
       });
-    prev = hash;
+    this.prev = hash;
   }
-  return { lastHash: prev, breaks };
+}
+
+/** Check every line's hash and link, and report every break. */
+export function verifyChain(lines: readonly string[]): ChainResult {
+  const verifier = new ChainVerifier();
+  for (const line of lines) verifier.push(line);
+  return { lastHash: verifier.lastHash, breaks: verifier.breaks };
 }
 
 export interface AuditOptions {
