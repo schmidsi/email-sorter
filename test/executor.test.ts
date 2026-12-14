@@ -20,6 +20,13 @@ function sorted(decision: Decision): Sorted {
     messageKey: '<m7@example.org>',
     messageId: '<m7@example.org>',
     from: 'news@example.org',
+    subject: 'Weekly news',
+    auth: {
+      dkim: 'pass',
+      spf: 'pass',
+      dmarc: 'pass',
+      alignedDomain: 'example.org',
+    },
     decision,
   };
 }
@@ -74,6 +81,13 @@ describe('execute', () => {
         uid: 7,
         message_id: '<m7@example.org>',
         from: 'news@example.org',
+        subject: 'Weekly news',
+        auth: {
+          dkim: 'pass',
+          spf: 'pass',
+          dmarc: 'pass',
+          aligned_domain: 'example.org',
+        },
         folder: 'newsletter',
         reason: toNewsletter.reason,
       }),
