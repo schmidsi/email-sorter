@@ -111,6 +111,7 @@ describe('ImapMailbox', () => {
       'createFolders',
       'fetchSince',
       'move',
+      'movesInBatches',
       'uidNext',
       'watchInbox',
     ]);
@@ -258,6 +259,32 @@ describe('ImapMailbox', () => {
       expect(
         await mailbox.move([message!.uid, 999_999], 'inbox', 'spam'),
       ).toEqual([message!.uid]);
+    });
+
+    test('a server with UIDPLUS moves in batches', () => {
+      expect(mailbox.movesInBatches).toBe(true);
+    });
+
+    test('without UIDPLUS, move goes one by one and leaves out missing messages', async () => {
+      const slow = await ImapMailbox.connect(account, {
+        tls: TEST_TLS,
+        ignoreUidPlus: true,
+      });
+      try {
+        expect(slow.movesInBatches).toBe(false);
+        await admin.append('INBOX', rawMessage(43));
+        await admin.append('INBOX', rawMessage(44));
+        const uids = (await slow.fetchSince('inbox', 0))
+          .slice(-2)
+          .map((m) => m.uid);
+
+        expect(
+          await slow.move([uids[0]!, 999_999, uids[1]!], 'inbox', 'ignore'),
+        ).toEqual(uids);
+        expect(await uidsIn('Ignore')).toHaveLength(2);
+      } finally {
+        await slow.close();
+      }
     });
 
     test('watchInbox calls back when new mail arrives', async () => {
