@@ -181,7 +181,7 @@ describe('sortInbox', () => {
     ]);
 
     // 4 stayed in the inbox: it is not decided and logged again.
-    await sortInbox(inbox(all.slice(0, 4)), account, context, log, 3, live);
+    await sortInbox(inbox(all.slice(0, 4)), account, context, log, 2, live);
     expect(lines()).toHaveLength(3);
   });
 

@@ -26,7 +26,9 @@ export interface Classified {
  * Classify the newest `last` inbox messages and audit each decision; `Infinity`
  * means the whole inbox, read in batches. Without `live` this is a dry run:
  * the executor gets no mailbox, so nothing moves. With `live`, mail is moved
- * to its folder; a failed move is reported and the run goes on.
+ * to its folder; a failed move is reported and the run goes on. `onlyNew` skips
+ * mail already known to be in the inbox: it was decided before, or the user put
+ * it back.
  */
 export async function sortInbox(
   source: InboxSource,
@@ -34,19 +36,25 @@ export async function sortInbox(
   context: PipelineContext,
   audit: AuditLog,
   last: number,
-  live?: ExecutorDeps['live'],
+  live?: ExecutorDeps['live'] & { readonly onlyNew?: boolean },
 ): Promise<Classified[]> {
   const results: Classified[] = [];
   for await (const batch of batches(source, last)) {
     const sorted: Sorted[] = [];
     for (const raw of batch) {
       const message = await parseMessage(raw.source);
+      const key = messageKey(message, raw.source);
+      if (
+        live?.onlyNew &&
+        live.tracker.get(account.name, key)?.folder === 'inbox'
+      )
+        continue;
       const auth = verdictFromHeaders(message, account.authservId);
       const { messageId, from, subject } = message;
       const date = mailDate(message.headers['date']?.[0]);
       sorted.push({
         uid: raw.uid,
-        messageKey: messageKey(message, raw.source),
+        messageKey: key,
         messageId,
         from,
         subject,

@@ -62,7 +62,8 @@ export async function startTracking(
  * Scans every configured folder for mail that arrived since the last scan. A
  * message the tracker last saw in another folder was moved by the user: the
  * move is audited and, where it teaches something, saved as a rule. Mail never
- * seen before is only remembered, so moving it later counts.
+ * seen before is only remembered, so moving it later counts. New inbox mail is
+ * left for the sorter to remember, so it can tell what it hasn't sorted yet.
  */
 export async function learnFromMoves(
   source: FolderSource,
@@ -81,6 +82,7 @@ export async function learnFromMoves(
         const key = messageKey(message, raw.source);
         const before = tracker.get(account.name, key);
         if (before?.folder === folder) continue;
+        if (before === undefined && folder === 'inbox') continue;
         tracker.record(account.name, key, folder, 'user', now());
         if (before === undefined) continue;
 

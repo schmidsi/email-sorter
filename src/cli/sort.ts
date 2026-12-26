@@ -1,5 +1,6 @@
 // Usage: npm run dry-run [-- --last N | --all] [--account NAME] [--config FILE]
-//        npm run sort-live -- --account NAME [--last N | --all] [--config FILE]
+//        npm run sort-live -- --account NAME [--last N | --all] [--new]
+//          [--config FILE]
 // Classifies the newest N inbox messages (default 20), or with --all the whole
 // inbox in batches, and prints the decisions. A dry run
 // moves nothing and covers every account. A live run moves mail to its folder
@@ -26,6 +27,7 @@ const { values } = parseArgs({
     all: { type: 'boolean', default: false },
     account: { type: 'string' },
     live: { type: 'boolean', default: false },
+    new: { type: 'boolean', default: false },
     config: { type: 'string', default: 'config.yaml' },
   },
 });
@@ -34,6 +36,7 @@ if (!values.all && (!Number.isInteger(last) || last < 1))
   throw new Error('--last must be a positive integer');
 if (values.live && values.account === undefined)
   throw new Error('--live needs --account NAME');
+if (values.new && !values.live) throw new Error('--new needs --live');
 
 const config = parseConfig(readFileSync(values.config, 'utf8'), process.env);
 
@@ -142,7 +145,7 @@ for (const account of accounts) {
           },
           runAudit,
           last,
-          tracker && { mailbox, tracker },
+          tracker && { mailbox, tracker, onlyNew: values.new },
         );
       },
     );
