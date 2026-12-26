@@ -187,6 +187,17 @@ describe('learnFromMoves', () => {
     expect(rules().map((r) => r.action)).toEqual(['inbox']);
   });
 
+  test('new mail in the inbox is left for the sorter to remember', async () => {
+    const { deps } = setup();
+    await learnFromMoves(
+      mailbox({ inbox: [raw(3, 'm5', 'friend@example.com')] }),
+      account,
+      deps,
+    );
+    expect(deps.tracker.get('test', '<m5@example.org>')).toBeUndefined();
+    expect(deps.tracker.lastUid('test', 'inbox')).toBe(3);
+  });
+
   test('a move is audited without a rule when nothing can be learned', async () => {
     const { deps, rules, audit } = setup();
     deps.tracker.record('test', '<m1@example.org>', 'inbox', 'system', at);

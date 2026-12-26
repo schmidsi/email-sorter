@@ -155,6 +155,36 @@ describe('sortInbox', () => {
     expect(tracker.get('test', '<m4@example.org>')?.folder).toBe('inbox');
   });
 
+  test('with onlyNew it leaves mail alone that is known to be in the inbox', async () => {
+    const { log, lines } = audit();
+    const moves: unknown[] = [];
+    const tracker = MoveTracker.open(':memory:');
+    // The user moved 3 back to the inbox; 5 is new.
+    tracker.record('test', '<m3@example.org>', 'inbox', 'user', new Date());
+    const mailbox = {
+      move: async (uids: number[]) => {
+        moves.push(uids);
+        return uids;
+      },
+    };
+    const all = [
+      ...messages,
+      raw(5, 'Example News <hello@news.example.org>', passing),
+    ];
+    const live = { mailbox, tracker, onlyNew: true };
+    await sortInbox(inbox(all), account, context, log, 3, live);
+    expect(moves).toEqual([[5]]);
+    expect(lines().map((l) => [l.event, l.uid])).toEqual([
+      ['decision', 4],
+      ['decision', 5],
+      ['moved', 5],
+    ]);
+
+    // 4 stayed in the inbox: it is not decided and logged again.
+    await sortInbox(inbox(all.slice(0, 4)), account, context, log, 3, live);
+    expect(lines()).toHaveLength(3);
+  });
+
   test('Infinity sorts the whole inbox, reading it in batches', async () => {
     const many = Array.from({ length: 120 }, (_, i) => raw(i + 1, 'a@b.org'));
     const fetches: number[] = [];
