@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { cn } from '../lib/utils.ts';
 
 export interface Column {
   label?: string;
@@ -30,7 +31,7 @@ export function DataTable({
           {columns.map((c, i) => (
             <th
               key={i}
-              className={`py-1.5 pr-3 font-semibold ${c.className ?? ''}`}
+              className={cn('py-1.5 pr-3 font-semibold', c.className)}
             >
               {c.label}
             </th>

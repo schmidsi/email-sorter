@@ -78,22 +78,23 @@
         flex-wrap: wrap;
         align-items: baseline;
         padding-block: 0.375rem;
-      }
-      > tbody > tr > td {
-        display: block;
-        min-width: 0;
-      }
-      > tbody > tr > td:empty {
-        display: none;
-      }
-      > tbody > tr > td[data-wide],
-      > tbody > tr > td[colspan] {
-        flex-basis: 100%;
-      }
-      > tbody > tr > td[data-label]::before {
-        content: attr(data-label) ' ';
-        font-size: 0.75rem;
-        color: var(--muted-foreground);
+
+        > td {
+          display: block;
+          min-width: 0;
+        }
+        > td:empty {
+          display: none;
+        }
+        > td[data-wide],
+        > td[colspan] {
+          flex-basis: 100%;
+        }
+        > td[data-label]::before {
+          content: attr(data-label) ' ';
+          font-size: 0.75rem;
+          color: var(--muted-foreground);
+        }
       }
     }
   }
