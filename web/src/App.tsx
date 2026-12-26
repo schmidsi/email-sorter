@@ -38,12 +38,12 @@ export function App() {
   const page = PAGES[pathname] ? pathname : '/';
   return (
     <DataContext value={{ version, rules: data ?? [], reloadRules: reload }}>
-      <div className="mx-auto max-w-7xl px-6 pt-8 pb-24">
-        <header className="mb-12 flex items-baseline gap-8">
+      <div className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 sm:pt-8">
+        <header className="mb-8 flex flex-wrap items-baseline gap-x-8 gap-y-2 sm:mb-12">
           <Link href="/" className="font-semibold no-underline">
             email-sorter
           </Link>
-          <nav className="flex gap-5 text-sm">
+          <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {NAV.map(([href, label]) => (
               <Link
                 key={href}

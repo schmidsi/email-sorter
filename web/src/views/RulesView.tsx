@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { RuleWithUsage } from '../../../src/dashboard.ts';
 import { Mono, Time } from '@/components/bits';
+import { Cell, DataTable, type Column } from '@/components/table';
 import { Button } from '@/components/ui/button';
 import { deleteRule } from '@/lib/api';
 import { useData } from '@/lib/data';
@@ -11,7 +12,15 @@ import { matchSummary, type RuleForm } from '@/lib/rules';
 import { cn } from '@/lib/utils';
 import { RuleEditor } from './RuleEditor';
 
-const COLUMNS = ['Id', 'File', 'Match', 'Auth', 'Action', 'Used', ''];
+const COLUMNS: readonly Column[] = [
+  { label: 'Id', width: 'w-48', className: 'pl-2' },
+  { label: 'File', width: 'w-28' },
+  { label: 'Match' },
+  { label: 'Auth', width: 'w-14' },
+  { label: 'Action', width: 'w-28' },
+  { label: 'Used', width: 'w-28' },
+  { width: 'w-44' },
+];
 
 /** What is open: nothing, the new-rule form, or one rule's form. */
 type Editing =
@@ -92,25 +101,7 @@ function RuleTable({
 
   if (rules.length === 0) return <p className="text-sm">{empty}</p>;
   return (
-    <table className="w-full table-fixed border-collapse text-[13px]">
-      <colgroup>
-        <col className="w-48" />
-        <col className="w-28" />
-        <col />
-        <col className="w-14" />
-        <col className="w-28" />
-        <col className="w-28" />
-        <col className="w-44" />
-      </colgroup>
-      <thead>
-        <tr className="border-b border-current text-left">
-          {COLUMNS.map((c, i) => (
-            <th key={i} className="py-1.5 pr-3 font-semibold first:pl-2">
-              {c}
-            </th>
-          ))}
-        </tr>
-      </thead>
+    <DataTable columns={COLUMNS}>
       <tbody>
         {rules.map((rule) => {
           const isTarget = `${rule.source}/${rule.id}` === target;
@@ -126,14 +117,15 @@ function RuleTable({
                   isTarget && 'bg-muted',
                 )}
               >
-                <td
+                <Cell
+                  wide
                   className={cn(
-                    'border-l-4 border-transparent py-1.5 pr-3 pl-2',
+                    'border-transparent py-1.5 pr-3 lg:border-l-4 lg:pl-2',
                     isTarget && 'border-foreground',
                   )}
                 >
                   <Mono text={rule.id} />
-                </td>
+                </Cell>
                 <td className="py-1.5 pr-3">
                   {rule.file}
                   {rule.learned && (
@@ -142,14 +134,16 @@ function RuleTable({
                     </div>
                   )}
                 </td>
-                <td className="py-1.5 pr-3">
+                <Cell wide className="py-1.5 pr-3 max-lg:order-1">
                   <Match rule={rule} />
-                </td>
-                <td className="py-1.5 pr-3">
+                </Cell>
+                <Cell label="Auth" className="py-1.5 pr-3">
                   {rule.requireAuth ? 'yes' : 'no'}
-                </td>
-                <td className="py-1.5 pr-3">{rule.action}</td>
-                <td className="py-1.5 pr-3 text-xs">
+                </Cell>
+                <Cell label="Action" className="py-1.5 pr-3">
+                  {rule.action}
+                </Cell>
+                <Cell wide label="Used" className="py-1.5 pr-3 text-xs">
                   {rule.matches === 0 ? (
                     'never'
                   ) : (
@@ -160,15 +154,15 @@ function RuleTable({
                       </div>
                     </>
                   )}
-                </td>
-                <td className="py-1.5">
+                </Cell>
+                <Cell wide className="py-1.5 max-lg:order-2">
                   <Actions
                     rule={rule}
                     setEditing={setEditing}
                     done={done}
                     ids={all.map((r) => r.id)}
                   />
-                </td>
+                </Cell>
               </tr>
               {open && (
                 <tr className="border-b border-border">
@@ -191,7 +185,7 @@ function RuleTable({
           );
         })}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

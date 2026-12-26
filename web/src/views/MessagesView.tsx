@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import type { MessageRow, SummaryResponse } from '../../../src/dashboard.ts';
 import { Alerts, Breakable, Mono, RuleLink, Time } from '@/components/bits';
+import { Cell, DataTable, type Column } from '@/components/table';
 import { Chip, FilterBar, type Field } from '@/components/FilterBar';
 import { fetchLogEntry, fetchMessages, fetchSummary } from '@/lib/api';
 import { useData } from '@/lib/data';
@@ -37,15 +38,15 @@ const FIELDS: readonly Field[] = [
   { key: 'run', label: 'Run', kind: 'run' },
 ];
 
-const COLUMNS = [
-  'Date',
-  'Account',
-  'Sender',
-  'Subject',
-  'Folder',
-  'Status',
-  'Reason',
-  '',
+const COLUMNS: readonly Column[] = [
+  { label: 'Date', width: 'w-28' },
+  { label: 'Account', width: 'w-16' },
+  { label: 'Sender', width: 'w-44' },
+  { label: 'Subject' },
+  { label: 'Folder', width: 'w-24' },
+  { label: 'Status', width: 'w-16' },
+  { label: 'Reason', width: 'w-36' },
+  { width: 'w-20' },
 ];
 
 export function MessagesView() {
@@ -93,26 +94,7 @@ export function MessagesView() {
       )}
       {list.items !== null && (
         <>
-          <table className="w-full table-fixed border-collapse text-[13px]">
-            <colgroup>
-              <col className="w-28" />
-              <col className="w-16" />
-              <col className="w-44" />
-              <col />
-              <col className="w-24" />
-              <col className="w-16" />
-              <col className="w-36" />
-              <col className="w-20" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-foreground text-left">
-                {COLUMNS.map((c, i) => (
-                  <th key={i} className="py-1.5 pr-3 font-semibold">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+          <DataTable columns={COLUMNS}>
             <tbody>
               {list.items.map((row) => (
                 <Fragment key={row.id}>
@@ -149,7 +131,7 @@ export function MessagesView() {
                 </Fragment>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           {list.items.length === 0 && (
             <p className="text-muted-foreground">
               {noRun && lastRuns
@@ -266,7 +248,7 @@ function Row({ row, onMakeRule }: { row: MessageRow; onMakeRule: () => void }) {
           )}
         </td>
         <td className="py-1 pr-3 break-words">{row.account}</td>
-        <td className="py-1 pr-3" title={row.from}>
+        <Cell wide className="py-1 pr-3 max-lg:order-1" title={row.from}>
           <Link
             href={`/${toSearch({ sender: row.from })}`}
             onClick={(e) => e.stopPropagation()}
@@ -274,11 +256,16 @@ function Row({ row, onMakeRule }: { row: MessageRow; onMakeRule: () => void }) {
           >
             <Mono text={row.from} />
           </Link>
-        </td>
-        <td className="py-1 pr-3 break-words">{row.subject}</td>
+        </Cell>
+        <Cell wide className="py-1 pr-3 break-words max-lg:order-1">
+          {row.subject}
+        </Cell>
         <td className="py-1 pr-3">{row.folder}</td>
         <td className="py-1 pr-3">{row.status}</td>
-        <td className="py-1 pr-3" onClick={(e) => e.stopPropagation()}>
+        <td
+          className="py-1 pr-3 max-lg:order-2"
+          onClick={(e) => e.stopPropagation()}
+        >
           {ref ? (
             <RuleLink rule={ref} rules={rules} />
           ) : (
@@ -287,7 +274,10 @@ function Row({ row, onMakeRule }: { row: MessageRow; onMakeRule: () => void }) {
             </span>
           )}
         </td>
-        <td className="py-1" onClick={(e) => e.stopPropagation()}>
+        <td
+          className="py-1 max-lg:order-2 max-lg:ml-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             className="underline underline-offset-2"

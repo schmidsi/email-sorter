@@ -75,7 +75,7 @@ function AccountSection({
           {account}
         </Link>
       </h2>
-      <dl className="grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
+      <dl className="grid grid-cols-[7rem_1fr] gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
         <dt className="text-muted-foreground">Messages</dt>
         <dd>
           {tally.total}

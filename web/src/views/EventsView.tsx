@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alerts, RuleLink, Time } from '@/components/bits';
+import { Cell, DataTable, type Column } from '@/components/table';
 import { Chip, FilterBar, type Field } from '@/components/FilterBar';
 import { fetchLog, fetchSummary } from '@/lib/api';
 import { useData } from '@/lib/data';
@@ -29,14 +30,14 @@ const FIELDS: readonly Field[] = [
   { key: 'rule', label: 'Rule id', kind: 'text', mono: true },
 ];
 
-const COLUMNS = [
-  'Time',
-  'Event',
-  'Account',
-  'Sender',
-  'Subject',
-  'Folder',
-  'Reason',
+const COLUMNS: readonly Column[] = [
+  { label: 'Time', width: 'w-36' },
+  { label: 'Event', width: 'w-28' },
+  { label: 'Account', width: 'w-24' },
+  { label: 'Sender', width: 'w-52' },
+  { label: 'Subject' },
+  { label: 'Folder', width: 'w-28' },
+  { label: 'Reason', width: 'w-52' },
 ];
 
 /** The raw audit log: rule changes, folder creation, warnings, tamper checks. */
@@ -70,31 +71,13 @@ export function EventsView() {
       )}
       {list.items !== null && (
         <>
-          <table className="w-full table-fixed border-collapse text-[13px]">
-            <colgroup>
-              <col className="w-36" />
-              <col className="w-28" />
-              <col className="w-24" />
-              <col className="w-52" />
-              <col />
-              <col className="w-28" />
-              <col className="w-52" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-foreground text-left">
-                {COLUMNS.map((c) => (
-                  <th key={c} className="py-1.5 pr-3 font-semibold">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+          <DataTable columns={COLUMNS}>
             <tbody>
               {list.items.map((e) => (
                 <Entry key={e.line} row={toRow(e)} />
               ))}
             </tbody>
-          </table>
+          </DataTable>
           {list.items.length === 0 && (
             <p className="text-muted-foreground">No entries.</p>
           )}
@@ -134,10 +117,20 @@ function Entry({ row }: { row: LogRow }) {
         </td>
         <td className="py-1 pr-3">{row.event}</td>
         <td className="py-1 pr-3 break-words">{row.account}</td>
-        <td className="py-1 pr-3 font-mono text-xs break-all">{row.sender}</td>
-        <td className="py-1 pr-3 break-words">{row.subject}</td>
+        <Cell
+          wide
+          className="py-1 pr-3 font-mono text-xs break-all max-lg:order-1"
+        >
+          {row.sender}
+        </Cell>
+        <Cell wide className="py-1 pr-3 break-words max-lg:order-1">
+          {row.subject}
+        </Cell>
         <td className="py-1 pr-3">{row.folder}</td>
-        <td className="py-1 pr-3" onClick={(e) => e.stopPropagation()}>
+        <td
+          className="py-1 pr-3 max-lg:order-2"
+          onClick={(e) => e.stopPropagation()}
+        >
           {row.rule ? (
             <RuleLink rule={row.rule} label={row.reason} />
           ) : (

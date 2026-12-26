@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Mono, RuleLink, Time } from '@/components/bits';
+import { Cell, DataTable, type Column } from '@/components/table';
 import { FilterBar, type Field } from '@/components/FilterBar';
 import { fetchSenders } from '@/lib/api';
 import { useData } from '@/lib/data';
@@ -41,15 +42,15 @@ const FIELDS: readonly Field[] = [
   },
 ];
 
-const COLUMNS = [
-  'Sender',
-  'Mail',
-  'Folders',
-  'First mail',
-  'Last mail',
-  'Replied',
-  'Rules',
-  '',
+const COLUMNS: readonly Column[] = [
+  { label: 'Sender', width: 'w-56' },
+  { label: 'Mail', width: 'w-16' },
+  { label: 'Folders' },
+  { label: 'First mail', width: 'w-28' },
+  { label: 'Last mail', width: 'w-28' },
+  { label: 'Replied', width: 'w-24' },
+  { label: 'Rules', width: 'w-52' },
+  { width: 'w-24' },
 ];
 
 export function SendersView() {
@@ -88,26 +89,7 @@ export function SendersView() {
       )}
       {list.items !== null && (
         <>
-          <table className="w-full table-fixed border-collapse text-[13px]">
-            <colgroup>
-              <col className="w-56" />
-              <col className="w-16" />
-              <col />
-              <col className="w-28" />
-              <col className="w-28" />
-              <col className="w-24" />
-              <col className="w-52" />
-              <col className="w-24" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-foreground text-left">
-                {COLUMNS.map((c, i) => (
-                  <th key={i} className="py-1.5 pr-3 font-semibold">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+          <DataTable columns={COLUMNS}>
             <tbody>
               {list.items.map((s) => {
                 const top = Object.entries(s.folders).toSorted(
@@ -116,44 +98,58 @@ export function SendersView() {
                 return (
                   <Fragment key={s.sender}>
                     <tr className="border-b border-border align-top">
-                      <td className="py-1.5 pr-3" title={s.sender}>
+                      <Cell wide className="py-1.5 pr-3" title={s.sender}>
                         <Link
                           href={`/${toSearch({ sender: s.sender })}`}
                           className="no-underline hover:underline"
                         >
                           <Mono text={s.sender} />
                         </Link>
-                      </td>
-                      <td className="py-1.5 pr-3">{s.count}</td>
-                      <td className="py-1.5 pr-3">
+                      </Cell>
+                      <Cell label="Mail" className="py-1.5 pr-3 max-lg:order-1">
+                        {s.count}
+                      </Cell>
+                      <Cell wide className="py-1.5 pr-3">
                         {top.map(([f, n]) => `${f} ${n}`).join(', ')}
-                      </td>
-                      <td className="py-1.5 pr-3">
+                      </Cell>
+                      <Cell
+                        label="First"
+                        className="py-1.5 pr-3 max-lg:order-1"
+                      >
                         <Time iso={s.firstSeen} />
-                      </td>
-                      <td className="py-1.5 pr-3">
+                      </Cell>
+                      <Cell label="Last" className="py-1.5 pr-3 max-lg:order-1">
                         <Time iso={s.lastSeen} />
-                      </td>
-                      <td className="py-1.5 pr-3">
+                      </Cell>
+                      <Cell
+                        label="Replied"
+                        className="py-1.5 pr-3 max-lg:order-1"
+                      >
                         <Replied sender={s} />
-                      </td>
-                      <td className="py-1.5 pr-3">
-                        <ul className="space-y-0.5">
-                          {s.rules.map((r) => (
-                            <li key={r.source + r.ruleId}>
-                              <RuleLink
-                                rule={{ id: r.ruleId, source: r.source }}
-                                rules={rules}
-                              />
-                              <span className="text-muted-foreground">
-                                {' '}
-                                {r.count}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                      <td className="py-1.5">
+                      </Cell>
+                      <Cell
+                        wide
+                        label="Rules"
+                        className="py-1.5 pr-3 max-lg:order-1"
+                      >
+                        {s.rules.length > 0 && (
+                          <ul className="space-y-0.5">
+                            {s.rules.map((r) => (
+                              <li key={r.source + r.ruleId}>
+                                <RuleLink
+                                  rule={{ id: r.ruleId, source: r.source }}
+                                  rules={rules}
+                                />
+                                <span className="text-muted-foreground">
+                                  {' '}
+                                  {r.count}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </Cell>
+                      <td className="py-1.5 max-lg:order-1 max-lg:basis-full">
                         <button
                           type="button"
                           className="underline underline-offset-2"
@@ -186,7 +182,7 @@ export function SendersView() {
                 );
               })}
             </tbody>
-          </table>
+          </DataTable>
           {list.items.length === 0 && (
             <p className="text-muted-foreground">No senders.</p>
           )}

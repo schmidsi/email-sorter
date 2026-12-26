@@ -25,7 +25,7 @@ describe('DataTable', () => {
 
   it('has one heading per column, empty for a column without a label', () => {
     expect(
-      html.match(/<th[^>]*>[^<]*/g)?.map((th) => th.split('>')[1]),
+      html.match(/<th [^>]*>[^<]*/g)?.map((th) => th.split('>')[1]),
     ).toEqual(['Sender', 'Mail', '']);
   });
 

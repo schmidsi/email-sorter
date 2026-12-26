@@ -56,3 +56,45 @@
     @apply font-mono;
   }
 }
+
+/* Below the width where a DataTable's columns fit, each row is a card: the
+   cells flow like words, a [data-wide] cell takes a whole line, and a
+   [data-label] cell says what it is because the headings are gone. */
+@layer components {
+  @media (width < 64rem) {
+    .data-table {
+      display: block;
+      border-top: 1px solid currentColor;
+
+      > colgroup,
+      > thead {
+        display: none;
+      }
+      > tbody {
+        display: block;
+      }
+      > tbody > tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        padding-block: 0.375rem;
+      }
+      > tbody > tr > td {
+        display: block;
+        min-width: 0;
+      }
+      > tbody > tr > td:empty {
+        display: none;
+      }
+      > tbody > tr > td[data-wide],
+      > tbody > tr > td[colspan] {
+        flex-basis: 100%;
+      }
+      > tbody > tr > td[data-label]::before {
+        content: attr(data-label) ' ';
+        font-size: 0.75rem;
+        color: var(--muted-foreground);
+      }
+    }
+  }
+}

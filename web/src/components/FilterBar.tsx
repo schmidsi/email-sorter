@@ -8,6 +8,7 @@ import type { Filters } from '@/lib/filters';
 import { runLabel } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { navigate } from '@/lib/router';
+import { cn } from '@/lib/utils';
 
 type Option = readonly [value: string, label: string];
 
@@ -59,9 +60,15 @@ export function FilterBar({ fields, filters, set, path }: Props) {
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-4">
+    <div className="grid grid-cols-2 items-end gap-4 sm:flex sm:flex-wrap">
       {fields.map((field) => (
-        <label key={field.key} className="flex flex-col gap-1 text-xs">
+        <label
+          key={field.key}
+          className={cn(
+            'flex min-w-0 flex-col gap-1 text-xs',
+            field.kind === 'text' && 'max-sm:col-span-2',
+          )}
+        >
           {field.label}
           {field.kind === 'text' ? (
             <TextField
@@ -73,7 +80,7 @@ export function FilterBar({ fields, filters, set, path }: Props) {
             <Select
               value={filters[field.key] ?? ''}
               onChange={(e) => set({ [field.key]: e.target.value })}
-              className="max-w-64"
+              className="sm:max-w-64"
             >
               <option value="">
                 {field.kind === 'select' ? (field.any ?? 'all') : 'all'}
