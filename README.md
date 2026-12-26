@@ -108,8 +108,7 @@ localhost port 8788. They expect:
 - a clone at `~/email-sorter-live`, separate from the one you develop in, so
   unfinished code never moves mail. It holds `config.yaml`, `.env`, `data/` and
   `rules/personal/`.
-- mise in `~/.local/bin`, with `mise install`, `npm ci --omit=dev` and a
-  `web/dist` from `npm run build:web`
+- mise in `~/.local/bin`, then `mise install`, `npm ci` and `npm run build:web`
 - the 1Password service account token in `~/.config/op/token` (mode 0600)
 
 ```sh
