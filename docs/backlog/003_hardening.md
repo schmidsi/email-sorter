@@ -32,3 +32,24 @@
   gateway may need to blank digits in subjects), and the sorter could still move
   a reset mail out of sight. Possible because there is no LLM step (backlog
   006), since rules need no body.
+
+## Accepted for now: running next to development (2026-12-26)
+
+The first deployment runs as systemd user units under the same account that
+development agents use. That is the fast way, not the end state. Open findings:
+
+- Agents on that host can read the live data (audit log with senders and
+  subjects, rules, state) and change or stop the live copy. Fix: a separate Unix
+  user or container for the live copy.
+- The host's 1Password token reads the whole shared vault, so agents there can
+  read the IMAP passwords of all accounts, including ones not deployed. Fix:
+  move them to a dedicated vault with its own service account, readable only by
+  the live copy, then rotate them (they count as exposed). Do this before the
+  primary mailbox is sorted there.
+- The dashboard has no login. It listens on localhost, but every local user and
+  process on the host can reach it and edit rules. Fix: a login in front.
+- The Agentation feedback server is just as open during development, and its
+  notes contain real senders and subjects. It uses port 4748, because another
+  project's server on the default port 4747 would otherwise receive them.
+- With `--new`, a failed move is not retried. The unit fails, but nobody is
+  told. Fix: retry, and alert on failed units.

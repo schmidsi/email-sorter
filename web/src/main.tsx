@@ -4,7 +4,7 @@ import { App } from './App';
 import './index.css';
 
 // Feedback toolbar (Agentation), development only: click an element, write
-// what should change, and the note goes to `agentation-mcp` on port 4747,
+// what should change, and the note goes to `agentation-mcp` on port 4748,
 // where a coding agent reads it. `npm run dev` starts that server. The
 // built dashboard never loads it.
 const Feedback = import.meta.env.DEV
@@ -16,7 +16,7 @@ createRoot(document.getElementById('root')!).render(
     <App />
     {Feedback && (
       <Suspense>
-        <Feedback endpoint={`http://${location.hostname}:4747`} />
+        <Feedback endpoint={`http://${location.hostname}:4748`} />
       </Suspense>
     )}
   </StrictMode>,

@@ -64,7 +64,7 @@ has no access to the mailbox.
 
 In development the page also shows the [Agentation](https://agentation.dev)
 feedback toolbar: click an element and write what should change. `npm run dev`
-starts its local server on port 4747, and `.mcp.json` gives a Claude Code
+starts its local server on port 4748, and `.mcp.json` gives a Claude Code
 session in this repo the tools to read those notes. The notes include the text
 of what you clicked (so real senders and subjects) and stay on your machine. The
 built dashboard does not load the toolbar.
@@ -77,6 +77,11 @@ pick one account with `-- --account NAME`:
 `sort-live` always moves mail, even with `dry_run: true` in `config.yaml`. A
 move that fails doesn't stop the run: failed messages are listed at the end and
 the command exits with an error.
+
+With `--new`, `sort-live` only touches mail it has not seen in the inbox before,
+so mail you put back stays there. A rule it learns then applies to mail that
+arrives later; run without `--new` to apply it to the whole inbox. A move that
+failed is not retried with `--new` either.
 
 **Learning from your moves.** Before sorting, `sort-live` looks for mail you
 moved since the last run. Moving one message from a sender into a folder files
@@ -93,6 +98,31 @@ of your own rules says otherwise.
 **Folder requests.** The dashboard can't touch your mailbox. Its "create
 folders" button leaves a request that the next `sort-live` for that account
 carries out.
+
+## Run on a Server
+
+`deploy/systemd/` has user units for a Linux host: a timer that runs
+`sort-live --new` for one account every 5 minutes, and the dashboard on
+localhost port 8788. They expect:
+
+- a clone at `~/email-sorter-live`, separate from the one you develop in, so
+  unfinished code never moves mail. It holds `config.yaml`, `.env`, `data/` and
+  `rules/personal/`.
+- mise in `~/.local/bin`, with `mise install`, `npm ci --omit=dev` and a
+  `web/dist` from `npm run build:web`
+- the 1Password service account token in `~/.config/op/token` (mode 0600)
+
+```sh
+cp deploy/systemd/* ~/.config/systemd/user/ && systemctl --user daemon-reload
+systemctl --user enable --now email-sorter@fastmail.timer   # the account name
+systemctl --user enable --now email-sorter-dashboard
+journalctl --user -u email-sorter@fastmail -f
+```
+
+Run `sort-live` in one place only: a second copy elsewhere has its own move
+history and audit log. From your own machine, `ssh -L 8788:localhost:8788 HOST`
+opens the dashboard on <http://localhost:8788>. For development, forward 5173
+and 4748.
 
 ## Software Architecture
 
@@ -199,6 +229,7 @@ learn.ts           scan each folder for mail that arrived since the last run
 - `/.env.example` - Template for `.env`
 - `/.env` - 1Password references to your passwords (you create it, not in git)
 - `/data/` - Audit log and SQLite database (created when you run it, not in git)
+- `/deploy/systemd/` - Units for running it on a server
 - `/scripts/with-secrets` - Runs a command with the passwords from 1Password
 - `/package.json`, `/package-lock.json` - Dependencies and npm scripts
 - `/mise.toml` - Tool versions

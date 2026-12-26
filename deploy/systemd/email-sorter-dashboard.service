@@ -1,0 +1,13 @@
+[Unit]
+Description=email-sorter dashboard (localhost only, no login)
+
+[Service]
+WorkingDirectory=%h/email-sorter-live
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+ExecStart=%h/.local/bin/mise exec -- node src/cli/dashboard.ts --port 8788
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

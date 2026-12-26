@@ -25,7 +25,7 @@
     "lint": "oxlint --deny-warnings && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt",
     "dev": "trap 'kill 0' INT TERM EXIT; npm run dev:api & npm run dev:feedback & npm run dev:web",
-    "dev:feedback": "agentation-mcp server",
+    "dev:feedback": "agentation-mcp server --port 4748",
     "dev:api": "node --watch src/cli/dashboard.ts",
     "dev:web": "vite web",
     "build:web": "vite build web"

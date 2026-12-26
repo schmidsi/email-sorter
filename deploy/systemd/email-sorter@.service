@@ -1,0 +1,11 @@
+[Unit]
+Description=Sort new mail for %i
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/email-sorter-live
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+TimeoutStartSec=10min
+# flock: accounts share one database, so they run one after the other.
+ExecStart=/bin/bash -c 'OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.config/op/token)" exec flock data/run.lock scripts/with-secrets node src/cli/sort.ts --live --new --last 50 --account %i'
