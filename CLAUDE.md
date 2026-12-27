@@ -16,6 +16,11 @@ learns from the user's folder moves. See `docs/MARKET_RESEARCH.md` and
   flags.
 - Every action goes to the append-only audit log.
 
+## Folder meanings
+
+When deciding where a rule sends mail, go by "What each folder is for" in
+`README.md` (how much attention the mail gets), not by who sent it.
+
 ## Workflow
 
 - Always commit and push; don't wait to be asked. Commit as the repo-local git

@@ -83,6 +83,19 @@ so mail you put back stays there. A rule it learns then applies to mail that
 arrives later; run without `--new` to apply it to the whole inbox. A move that
 failed is not retried with `--new` either.
 
+**What each folder is for.** The folders differ in how much attention the mail
+gets, and the built-in rules are written to that:
+
+- **Inbox**: you look at every message and may have to act.
+- **Notifications**: you look through them from time to time.
+- **Newsletter**: you read them when you have time, and miss nothing if you
+  don't.
+- **Papertrail**: you bought or reserved something (receipts, invoices, travel
+  and table bookings) and may search for it later, or skim the folder now and
+  then.
+- **Ignore**: you don't look at it and will hardly ever need it, but it stays
+  searchable.
+
 **Learning from your moves.** Before sorting, `sort-live` looks for mail you
 moved since the last run. Moving one message from a sender into a folder files
 all their mail there from then on: the rule lands in
