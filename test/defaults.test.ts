@@ -77,6 +77,50 @@ describe('default rule pack', () => {
     },
   );
 
+  test('reservation confirmations go to papertrail, even when sent as bulk mail', () => {
+    expect(
+      folderOf(
+        message({
+          from: 'info@restaurant.com',
+          subject:
+            'Your reservation at RESTAURANT Wood Fire Pizza is confirmed',
+          headers: { ...unsubscribe, precedence: ['bulk'] },
+        }),
+      ),
+    ).toBe('papertrail');
+  });
+
+  test.for<[string, string]>([
+    ['en', 'Booking confirmation: table for 2'],
+    ['en', 'Reservation confirmed'],
+    ['en', 'Your booking has been confirmed'],
+    ['de', 'Reservierungsbestätigung'],
+    ['de', 'Ihre Buchung im Hotel Krone wurde bestätigt'],
+    ['fr', 'Confirmation de votre réservation'],
+    ['fr', 'Votre réservation est confirmée'],
+    ['it', 'Conferma della prenotazione'],
+    ['it', 'La tua prenotazione è confermata'],
+  ])('reservation subjects in %s: "%s" matches', ([language, subject]) => {
+    const msg = message({ from: 'info@restaurant.com', subject });
+    const folder = (languages: string[]) =>
+      decide(msg, authenticated('restaurant.com'), contextFor(languages))
+        .folder;
+    expect(folder([language])).toBe('papertrail');
+    expect(folder([])).toBe('inbox');
+  });
+
+  test('a reservation that is not confirmed yet is not for the papertrail', () => {
+    for (const subject of [
+      'Confirm your reservation',
+      'Your reservation is waiting: confirm now',
+      'Bitte bestätigen Sie Ihre Reservierung',
+      'Reservations are open',
+    ])
+      expect(folderOf(message({ from: 'info@restaurant.com', subject }))).toBe(
+        'inbox',
+      );
+  });
+
   test('"statement" alone is not a receipt, an account or bank statement is', () => {
     expect(
       folderOf(
