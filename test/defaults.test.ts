@@ -15,6 +15,13 @@ const contextFor = (languages: string[]) => ({
   protectedBrands: [],
 });
 const context = contextFor(['en', 'de']);
+/** Where mail from a shop lands when only these languages are loaded. */
+const folderIn = (languages: string[], subject: string) =>
+  decide(
+    message({ from: 'shop@shop.com', subject }),
+    authenticated('shop.com'),
+    contextFor(languages),
+  ).folder;
 const folderOf = (
   msg: Message,
   auth = authenticated(msg.from.split('@')[1]!),
@@ -64,16 +71,8 @@ describe('default rule pack', () => {
   ])(
     'receipt subjects in %s: "%s" matches, "%s" does not',
     ([language, hit, miss]) => {
-      const ctx = contextFor([language]);
-      const auth = authenticated('shop.com');
-      expect(
-        decide(message({ from: 'shop@shop.com', subject: hit }), auth, ctx)
-          .folder,
-      ).toBe('papertrail');
-      expect(
-        decide(message({ from: 'shop@shop.com', subject: miss }), auth, ctx)
-          .folder,
-      ).toBe('inbox');
+      expect(folderIn([language], hit)).toBe('papertrail');
+      expect(folderIn([language], miss)).toBe('inbox');
     },
   );
 
@@ -101,12 +100,8 @@ describe('default rule pack', () => {
     ['it', 'Conferma della prenotazione'],
     ['it', 'La tua prenotazione è confermata'],
   ])('reservation subjects in %s: "%s" matches', ([language, subject]) => {
-    const msg = message({ from: 'info@restaurant.com', subject });
-    const folder = (languages: string[]) =>
-      decide(msg, authenticated('restaurant.com'), contextFor(languages))
-        .folder;
-    expect(folder([language])).toBe('papertrail');
-    expect(folder([])).toBe('inbox');
+    expect(folderIn([language], subject)).toBe('papertrail');
+    expect(folderIn([], subject)).toBe('inbox');
   });
 
   test('a reservation that is not confirmed yet is not for the papertrail', () => {
