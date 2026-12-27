@@ -47,6 +47,41 @@
       ordine|estratto conto)\\b"
   action: papertrail
 
+# Papertrail: confirmed reservations and bookings (a table, a room, a ticket).
+# Before the newsletter rules, because booking systems send them as bulk mail.
+# "Confirm your reservation" is not one: that mail still waits for you.
+- id: default-reservation-subject-en
+  language: en
+  match:
+    subject_regex:
+      "\\b((reservation|booking) confirm(ed|ation)|your
+      (reservation|booking)\\b.{0,80}\\b(is|was|has been) confirmed)\\b"
+  action: papertrail
+
+- id: default-reservation-subject-de
+  language: de
+  match:
+    subject_regex:
+      "\\b((reservierungs|buchungs)best(ä|ae)tigung|(ihre|deine)
+      (reservierung|buchung)\\b.{0,80}\\b(ist|wurde) best(ä|ae)tigt)\\b"
+  action: papertrail
+
+- id: default-reservation-subject-fr
+  language: fr
+  match:
+    subject_regex:
+      "\\b(confirmation de (votre |la )?r(é|e)servation|votre
+      r(é|e)servation\\b.{0,80}\\best confirm(é|e)e)\\b"
+  action: papertrail
+
+- id: default-reservation-subject-it
+  language: it
+  match:
+    subject_regex:
+      "\\b(conferma (della |di )?prenotazione|la tua prenotazione\\b.{0,80}
+      confermata)\\b"
+  action: papertrail
+
 # Notifications: one-time codes. You need them for a minute and never again.
 # Before the Inbox rule below, so "email verification code" is a code and not an
 # address to verify.
