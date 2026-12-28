@@ -116,7 +116,9 @@ carries out.
 
 `deploy/systemd/` has user units for a Linux host: a timer that runs
 `sort-live --new` for one account every 5 minutes, and the dashboard on
-localhost port 8788. They expect:
+localhost port 8788. Give the live copy its own Unix user (with
+`loginctl enable-linger`) and its own 1Password vault, so nothing you develop or
+install elsewhere on the host can read your mail. The units expect:
 
 - a clone at `~/email-sorter-live`, separate from the one you develop in, so
   unfinished code never moves mail. It holds `config.yaml`, `.env`, `data/` and
@@ -133,7 +135,8 @@ journalctl --user -u email-sorter@fastmail -f
 
 Run `sort-live` in one place only: a second copy elsewhere has its own move
 history and audit log. From your own machine, `ssh -L 8788:localhost:8788 HOST`
-opens the dashboard on <http://localhost:8788>. For development, forward 5173
+opens the dashboard on <http://localhost:8788>. The dashboard has no login, so
+keep other local users away from that port. For development, forward 5173
 and 4748.
 
 ## Software Architecture
